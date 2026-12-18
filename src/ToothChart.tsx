@@ -1,43 +1,128 @@
+import { LOWER, STATUS_STYLE, TOOTH_NAME, UPPER, type ToothDef } from './dental';
+import type { ToothStatus } from './types';
 
-const UPPER_RIGHT = [18, 17, 16, 15, 14, 13, 12, 11];
-const UPPER_LEFT = [21, 22, 23, 24, 25, 26, 27, 28];
-const LOWER_RIGHT = [48, 47, 46, 45, 44, 43, 42, 41];
-const LOWER_LEFT = [31, 32, 33, 34, 35, 36, 37, 38];
+/** Crown outline per tooth type, drawn in a 24 x 30 box, root towards the top. */
+const CROWN: Record<ToothDef['kind'], string> = {
+    incisor: 'M6 6 Q12 3 18 6 L17 22 Q12 26 7 22 Z',
+    canine: 'M6 6 Q12 2 18 6 L16 18 Q12 27 8 18 Z',
+    premolar: 'M5 7 Q12 3 19 7 L18 19 Q12 26 6 19 Z',
+    molar: 'M4 7 Q12 2 20 7 L19 19 Q16 26 12 26 Q8 26 5 19 Z',
+};
 
-function Tooth({ n, on, onToggle }: { n: number; on: boolean; onToggle: (n: number) => void }) {
+function Tooth({
+    def,
+    status,
+    active,
+    onPick,
+}: {
+    def: ToothDef;
+    status: ToothStatus;
+    active: boolean;
+    onPick: (n: number) => void;
+}) {
+    const style = STATUS_STYLE[status];
+    const off = def.slot - 7.5;
+    const curve = off * off * 0.16;
+    const tilt = off * 3.4;
+    const upper = def.arch === 'upper';
+    const fill = status === 'sound' ? '#ffffff' : style.wash;
+    const stroke = status === 'sound' ? '#b9c4cb' : style.color;
+
     return (
         <button
             type="button"
-            className={'cl-tooth' + (on ? ' is-on' : '')}
-            aria-pressed={on}
-            aria-label={'ضرس رقم ' + n}
-            onClick={() => onToggle(n)}
+            className={'dc-tooth' + (active ? ' is-active' : '')}
+            aria-pressed={active}
+            aria-label={'ضرس ' + def.n + ' — ' + TOOTH_NAME[def.n] + ' — ' + style.label}
+            title={def.n + ' · ' + TOOTH_NAME[def.n] + ' · ' + style.label}
+            onClick={() => onPick(def.n)}
+            style={{
+                transform: 'translateY(' + (upper ? curve : -curve).toFixed(1) + 'px) rotate(' + (upper ? tilt : -tilt).toFixed(1) + 'deg)',
+            }}
         >
-            <svg viewBox="0 0 24 30" width="18" height="22" aria-hidden="true">
+            <svg viewBox="0 0 24 30" width="20" height="26" aria-hidden="true">
                 <path
-                    d="M12 2c4.2 0 7 2.6 7 6.4 0 2.2-.6 3.6-1.2 5.6-.5 1.7-.8 3.2-1.2 5.4-.4 2.3-.7 4.6-1.6 4.6-.9 0-1-2.2-1.4-4.2-.3-1.6-.8-2.6-1.6-2.6s-1.3 1-1.6 2.6C9.9 21.8 9.8 24 8.9 24c-.9 0-1.2-2.3-1.6-4.6-.4-2.2-.7-3.7-1.2-5.4C5.5 12 5 10.6 5 8.4 5 4.6 7.8 2 12 2z"
-                    fill={on ? 'currentColor' : 'none'}
-                    stroke="currentColor"
-                    strokeWidth="1.4"
+                    d={CROWN[def.kind]}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={status === 'sound' ? 1.1 : 1.4}
                     strokeLinejoin="round"
+                    transform={upper ? 'rotate(180 12 15)' : undefined}
                 />
+                {status === 'missing' ? (
+                    <g stroke={style.color} strokeWidth="1.6" strokeLinecap="round">
+                        <line x1="7" y1="9" x2="17" y2="21" />
+                        <line x1="17" y1="9" x2="7" y2="21" />
+                    </g>
+                ) : null}
+                {status === 'rct' ? (
+                    <g stroke={style.color} strokeWidth="1.2" strokeLinecap="round">
+                        <line x1="12" y1="8" x2="12" y2="20" />
+                    </g>
+                ) : null}
+                {status === 'implant' ? (
+                    <g stroke={style.color} strokeWidth="1.1" strokeLinecap="round">
+                        <line x1="10" y1="10" x2="10" y2="20" />
+                        <line x1="14" y1="10" x2="14" y2="20" />
+                    </g>
+                ) : null}
+                {status === 'crown' || status === 'bridge' ? (
+                    <path d="M6 10 H18" stroke={style.color} strokeWidth="1.2" strokeLinecap="round" />
+                ) : null}
             </svg>
-            <span className="cl-tooth-n">{n}</span>
+            <span className="dc-num">{def.n}</span>
         </button>
     );
 }
 
-export function ToothChart({ value, onChange }: { value: number[]; onChange: (next: number[]) => void }) {
-    const selected = value || [];
-    const toggle = (n: number) => {
-        if (selected.indexOf(n) >= 0) onChange(selected.filter((x) => x !== n));
-        else onChange(selected.concat([n]).sort((a, b) => a - b));
-    };
-    const row = (nums: number[]) => nums.map((n) => <Tooth key={n} n={n} on={selected.indexOf(n) >= 0} onToggle={toggle} />);
+export function ToothChart({
+    statuses,
+    selected,
+    onPick,
+}: {
+    statuses: Record<number, ToothStatus>;
+    selected?: number | null;
+    onPick: (n: number) => void;
+}) {
+    const row = (teeth: ToothDef[]) => (
+        <div className={'dc-arch dc-arch-' + teeth[0].arch}>
+            {teeth.map((t) => (
+                <Tooth
+                    key={t.n}
+                    def={t}
+                    status={statuses[t.n] || 'sound'}
+                    active={selected === t.n}
+                    onPick={onPick}
+                />
+            ))}
+        </div>
+    );
+
     return (
-        <div className="cl-teeth" dir="ltr">
-            <div className="cl-teeth-row">{row(UPPER_RIGHT)}<div className="cl-teeth-gap" />{row(UPPER_LEFT)}</div>
-            <div className="cl-teeth-row">{row(LOWER_RIGHT)}<div className="cl-teeth-gap" />{row(LOWER_LEFT)}</div>
+        <div className="dc-chart" dir="ltr">
+            <div className="dc-half">
+                <div className="dc-side dc-side-r">يمين</div>
+                <div className="dc-side dc-side-l">شمال</div>
+            </div>
+            {row(UPPER)}
+            <div className="dc-midline" aria-hidden="true" />
+            {row(LOWER)}
+        </div>
+    );
+}
+
+export function ChartLegend({ counts }: { counts: Partial<Record<ToothStatus, number>> }) {
+    const keys = (Object.keys(STATUS_STYLE) as ToothStatus[]).filter((k) => (counts[k] || 0) > 0);
+    if (!keys.length) return null;
+    return (
+        <div className="dc-legend">
+            {keys.map((k) => (
+                <span key={k} className="dc-legend-item">
+                    <span className="dc-dot" style={{ background: STATUS_STYLE[k].wash, borderColor: STATUS_STYLE[k].color }} />
+                    {STATUS_STYLE[k].label}
+                    <b>{counts[k]}</b>
+                </span>
+            ))}
         </div>
     );
 }

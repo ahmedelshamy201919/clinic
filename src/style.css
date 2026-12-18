@@ -283,3 +283,142 @@ body {
     .cl-grid2 { grid-template-columns: repeat(4, 1fr); }
     .cl-hello { font-size: 15px; }
 }
+
+/* ---------------- brand (from the clinic logo) ---------------- */
+.cl-app {
+    --cl-teal: #0d6c92;
+    --cl-teal-wash: #e8f6fc;
+    --cl-brand: #1a9fd4;
+}
+.cl-top-logo {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #fff;
+    border: 1px solid var(--cl-line);
+}
+.cl-gate-logo {
+    width: 84px;
+    height: 84px;
+    border-radius: 18px;
+    object-fit: cover;
+    border: 1px solid var(--ds-hairline);
+    background: #fff;
+    margin-bottom: 4px;
+}
+
+/* ---------------- dental chart ---------------- */
+.dc-chart {
+    background: linear-gradient(180deg, #fbfdfe 0%, #f4f9fb 100%);
+    border: 1px solid var(--cl-line);
+    border-radius: 14px;
+    padding: 10px 6px 12px;
+    overflow: hidden;
+}
+.dc-half { display: flex; justify-content: space-between; padding: 0 6px 2px; }
+.dc-side { font-size: 10.5px; color: var(--cl-ink3); }
+.dc-arch {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 2px 0;
+}
+.dc-arch-lower { align-items: flex-end; }
+.dc-tooth {
+    background: none;
+    border: 0;
+    padding: 1px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    cursor: pointer;
+    border-radius: 6px;
+    transform-origin: center 50%;
+    -webkit-tap-highlight-color: transparent;
+}
+.dc-tooth.is-active { background: var(--cl-teal-wash); box-shadow: 0 0 0 2px var(--cl-teal); }
+.dc-num { font-size: 8.5px; color: var(--cl-ink3); line-height: 1; }
+.dc-midline { height: 1px; background: var(--cl-line); margin: 4px 10px; }
+.dc-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+.dc-legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--cl-ink2); }
+.dc-legend-item b { color: var(--cl-ink); }
+.dc-dot { width: 11px; height: 11px; border-radius: 3px; border: 1.4px solid; display: inline-block; }
+.dc-status-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-status {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.4px solid;
+    background: #fff;
+    cursor: pointer;
+    min-height: 34px;
+}
+.dc-status.is-on { font-weight: 600; }
+
+/* ---------------- patient file ---------------- */
+.pf-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--cl-line);
+    scrollbar-width: none;
+}
+.pf-tabs::-webkit-scrollbar { display: none; }
+.pf-tab {
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--cl-line);
+    background: #fff;
+    color: var(--cl-ink2);
+    cursor: pointer;
+    white-space: nowrap;
+    min-height: 36px;
+}
+.pf-tab.is-on { background: var(--cl-ink); border-color: var(--cl-ink); color: #fff; font-weight: 600; }
+.pf-card {
+    border: 1px solid var(--cl-line);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fff;
+}
+.pf-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pf-card-title { font-weight: 600; font-size: 14.5px; }
+.pf-card-hint { font-size: 12px; color: var(--cl-ink3); font-weight: 400; }
+.pf-facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.pf-fact { min-width: 0; }
+.pf-fact dt { font-size: 11.5px; color: var(--cl-ink3); }
+.pf-fact dd { margin: 0; font-size: 13.5px; }
+.pf-note-card { background: var(--cl-red-wash); color: var(--cl-red); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.pf-progress { height: 6px; border-radius: 999px; background: var(--cl-wash); overflow: hidden; }
+.pf-progress > span { display: block; height: 100%; background: var(--cl-brand); border-radius: 999px; }
+.pf-item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pf-inline-form { display: flex; flex-direction: column; gap: 10px; background: var(--cl-wash); border-radius: 12px; padding: 10px; }
+.pf-line { display: grid; grid-template-columns: 1fr 56px 80px; gap: 6px; }
+.pf-total { font-size: 12.5px; color: var(--cl-ink2); align-self: center; }
+.pf-invoice { border-bottom: 1px solid var(--cl-line); padding-bottom: 8px; }
+.pf-rx { white-space: pre-wrap; font-size: 13.5px; background: var(--cl-wash); border-radius: 10px; padding: 10px 12px; line-height: 1.7; }
+.pf-files { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pf-file-tile { border: 1px solid var(--cl-line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; }
+.pf-file-tile img { width: 100%; height: 110px; object-fit: cover; display: block; background: var(--cl-wash); }
+.pf-file-doc { height: 110px; display: flex; align-items: center; justify-content: center; background: var(--cl-wash); color: var(--cl-ink2); font-size: 13px; }
+.pf-file-meta { padding: 0 8px; }
+.pf-file-name { font-size: 12.5px; font-weight: 600; }
+.pf-file-tile .pf-item-actions { padding: 0 8px; justify-content: flex-start; }
+.pf-file { display: none; }
+@media (max-width: 420px) {
+    .dc-tooth svg { width: 17px; height: 22px; }
+    .pf-facts { grid-template-columns: 1fr; }
+    .pf-files { grid-template-columns: 1fr; }
+}

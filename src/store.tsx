@@ -1,15 +1,27 @@
 import React from 'react';
-import type { Backend, Snapshot } from './backend';
+import type { Backend, Row, Snapshot, Table } from './backend';
 import { DEFAULT_SETTINGS } from './backend';
-import type { Appt, ApptStatus, Backup, ClinicSettings, Patient, Pay, Role, Visit } from './types';
+import type {
+    Appt,
+    ApptStatus,
+    Attachment,
+    Backup,
+    ClinicSettings,
+    Invoice,
+    LabCase,
+    Patient,
+    Pay,
+    PlanItem,
+    Prescription,
+    Recall,
+    Role,
+    ToothFinding,
+    TreatmentPlan,
+    Visit,
+} from './types';
 import { todayISO, uid } from './lib';
 
-type StoreValue = {
-    patients: Patient[];
-    visits: Visit[];
-    appts: Appt[];
-    pays: Pay[];
-    settings: ClinicSettings;
+type StoreValue = Snapshot & {
     ready: boolean;
     loadError: string;
     saveError: string;
@@ -29,6 +41,30 @@ type StoreValue = {
     clearAll: () => void;
     balanceOf: (patientId: string) => number;
     patientById: (id: string) => Patient | undefined;
+    // clinical
+    addFinding: (f: Omit<ToothFinding, 'id'>) => void;
+    deleteFinding: (id: string) => void;
+    addPlan: (p: Omit<TreatmentPlan, 'id'>) => string;
+    setPlanStatus: (id: string, status: TreatmentPlan['status']) => void;
+    addItem: (i: Omit<PlanItem, 'id'>) => void;
+    setItemStatus: (id: string, status: PlanItem['status']) => void;
+    deleteItem: (id: string) => void;
+    addInvoice: (i: Omit<Invoice, 'id'>) => void;
+    setInvoiceStatus: (id: string, status: Invoice['status']) => void;
+    deleteInvoice: (id: string) => void;
+    addPrescription: (p: Omit<Prescription, 'id'>) => void;
+    deletePrescription: (id: string) => void;
+    addLab: (l: Omit<LabCase, 'id'>) => void;
+    setLabStatus: (id: string, status: LabCase['status']) => void;
+    deleteLab: (id: string) => void;
+    addRecall: (r: Omit<Recall, 'id'>) => void;
+    setRecallStatus: (id: string, status: Recall['status']) => void;
+    deleteRecall: (id: string) => void;
+    addFile: (f: Omit<Attachment, 'id'>) => void;
+    deleteFile: (id: string) => void;
+    upload: (patientId: string, file: File, kind: Attachment['kind'], note: string) => Promise<void>;
+    openFile: (path: string) => Promise<string>;
+    planTotals: (patientId: string) => { planned: number; done: number };
 };
 
 const StoreContext = React.createContext<StoreValue | null>(null);
@@ -39,7 +75,21 @@ export function useStore(): StoreValue {
     return value;
 }
 
-const EMPTY: Snapshot = { patients: [], visits: [], appts: [], pays: [], settings: DEFAULT_SETTINGS };
+const EMPTY: Snapshot = {
+    patients: [],
+    visits: [],
+    appts: [],
+    pays: [],
+    findings: [],
+    plans: [],
+    items: [],
+    invoices: [],
+    prescriptions: [],
+    labs: [],
+    recalls: [],
+    files: [],
+    settings: DEFAULT_SETTINGS,
+};
 
 export function StoreProvider({
     backend,
@@ -63,13 +113,7 @@ export function StoreProvider({
             .load()
             .then((snapshot) => {
                 if (!alive) return;
-                setData({
-                    patients: snapshot.patients || [],
-                    visits: snapshot.visits || [],
-                    appts: snapshot.appts || [],
-                    pays: snapshot.pays || [],
-                    settings: snapshot.settings || DEFAULT_SETTINGS,
-                });
+                setData({ ...EMPTY, ...snapshot, settings: snapshot.settings || DEFAULT_SETTINGS });
                 setReady(true);
             })
             .catch((e: Error) => {
@@ -88,12 +132,29 @@ export function StoreProvider({
         work().catch((e: Error) => setSaveError(e.message || 'الحفظ فشل.'));
     };
 
+    const insert = (table: Table, row: Row, list: keyof Snapshot) => {
+        setData((d) => ({ ...d, [list]: [row].concat(d[list] as unknown as Row[]) } as Snapshot));
+        persist(() => backend.insert(table, row));
+    };
+
+    const patch = (table: Table, id: string, changes: Row, list: keyof Snapshot) => {
+        setData(
+            (d) =>
+                ({
+                    ...d,
+                    [list]: (d[list] as unknown as Row[]).map((r) => (r.id === id ? { ...r, ...changes } : r)),
+                }) as Snapshot
+        );
+        persist(() => backend.patch(table, id, changes));
+    };
+
+    const drop = (table: Table, id: string, list: keyof Snapshot) => {
+        setData((d) => ({ ...d, [list]: (d[list] as unknown as Row[]).filter((r) => r.id !== id) }) as Snapshot);
+        persist(() => backend.remove(table, id));
+    };
+
     const value: StoreValue = {
-        patients: data.patients,
-        visits: data.visits,
-        appts: data.appts,
-        pays: data.pays,
-        settings: data.settings,
+        ...data,
         ready,
         loadError,
         saveError,
@@ -111,21 +172,25 @@ export function StoreProvider({
                 .reduce((a, p) => a + (Number(p.amount) || 0), 0);
             return Math.round((charges - paid) * 100) / 100;
         },
+        planTotals: (patientId: string) => {
+            const rows = data.items.filter((i) => i.patient_id === patientId);
+            return {
+                planned: rows.reduce((a, i) => a + (Number(i.cost) || 0), 0),
+                done: rows.filter((i) => i.status === 'done').reduce((a, i) => a + (Number(i.cost) || 0), 0),
+            };
+        },
         savePatient: (input) => {
-            if (input.id) {
-                const existing = data.patients.filter((p) => p.id === input.id)[0];
-                const patient: Patient = {
-                    ...(existing || { createdAt: todayISO() }),
-                    ...input,
-                    id: input.id,
-                    createdAt: existing ? existing.createdAt : todayISO(),
-                } as Patient;
-                setData((d) => ({ ...d, patients: d.patients.map((p) => (p.id === input.id ? patient : p)) }));
-                persist(() => backend.savePatient(patient));
-                return patient.id;
-            }
-            const patient: Patient = { ...input, id: uid('pt-'), createdAt: todayISO() };
-            setData((d) => ({ ...d, patients: [patient].concat(d.patients) }));
+            const existing = input.id ? data.patients.filter((p) => p.id === input.id)[0] : undefined;
+            const patient: Patient = {
+                ...(existing || { createdAt: todayISO() }),
+                ...input,
+                id: input.id || uid('pt-'),
+                createdAt: existing ? existing.createdAt : todayISO(),
+            } as Patient;
+            setData((d) => ({
+                ...d,
+                patients: existing ? d.patients.map((p) => (p.id === patient.id ? patient : p)) : [patient].concat(d.patients),
+            }));
             persist(() => backend.savePatient(patient));
             return patient.id;
         },
@@ -136,6 +201,14 @@ export function StoreProvider({
                 visits: d.visits.filter((v) => v.patientId !== id),
                 appts: d.appts.filter((a) => a.patientId !== id),
                 pays: d.pays.filter((p) => p.patientId !== id),
+                findings: d.findings.filter((f) => f.patient_id !== id),
+                plans: d.plans.filter((p) => p.patient_id !== id),
+                items: d.items.filter((i) => i.patient_id !== id),
+                invoices: d.invoices.filter((i) => i.patient_id !== id),
+                prescriptions: d.prescriptions.filter((p) => p.patient_id !== id),
+                labs: d.labs.filter((l) => l.patient_id !== id),
+                recalls: d.recalls.filter((r) => r.patient_id !== id),
+                files: d.files.filter((f) => f.patient_id !== id),
             }));
             persist(() => backend.deletePatient(id));
         },
@@ -159,48 +232,154 @@ export function StoreProvider({
                 ...d,
                 visits: [visit].concat(d.visits),
                 pays: pay ? [pay].concat(d.pays) : d.pays,
+                patients: d.patients.map((p) => (p.id === input.patientId ? { ...p, last_visit: input.date } : p)),
             }));
             persist(async () => {
-                await backend.addVisit(visit);
-                if (pay) await backend.addPay(pay);
+                await backend.insert('visits', {
+                    id: visit.id,
+                    patient_id: visit.patientId,
+                    date: visit.date,
+                    complaint: visit.complaint || '',
+                    teeth: visit.teeth,
+                    procedure: visit.procedure || '',
+                    charge: visit.charge,
+                    note: visit.note || '',
+                });
+                if (pay)
+                    await backend.insert('pays', {
+                        id: pay.id,
+                        patient_id: pay.patientId,
+                        date: pay.date,
+                        amount: pay.amount,
+                        method: pay.method,
+                        note: pay.note || '',
+                    });
+                await backend.patch('patients', input.patientId, { last_visit: input.date });
             });
         },
         addAppt: (input) => {
             const appt: Appt = { ...input, id: uid('ap-'), status: 'booked' };
             setData((d) => ({ ...d, appts: d.appts.concat([appt]) }));
-            persist(() => backend.addAppt(appt));
+            persist(() =>
+                backend.insert('appts', {
+                    id: appt.id,
+                    patient_id: appt.patientId,
+                    date: appt.date,
+                    time: appt.time,
+                    duration: appt.duration || '',
+                    status: appt.status,
+                    note: appt.note || '',
+                })
+            );
         },
-        setApptStatus: (id: string, status: ApptStatus) => {
-            setData((d) => ({ ...d, appts: d.appts.map((a) => (a.id === id ? { ...a, status } : a)) }));
-            persist(() => backend.patchAppt(id, { status }));
-        },
-        deleteAppt: (id: string) => {
-            setData((d) => ({ ...d, appts: d.appts.filter((a) => a.id !== id) }));
-            persist(() => backend.deleteAppt(id));
-        },
+        setApptStatus: (id: string, status: ApptStatus) => patch('appts', id, { status }, 'appts'),
+        deleteAppt: (id: string) => drop('appts', id, 'appts'),
         addPay: (input) => {
             const pay: Pay = { ...input, id: uid('py-'), amount: Number(input.amount) || 0 };
             setData((d) => ({ ...d, pays: [pay].concat(d.pays) }));
-            persist(() => backend.addPay(pay));
+            persist(() =>
+                backend.insert('pays', {
+                    id: pay.id,
+                    patient_id: pay.patientId,
+                    date: pay.date,
+                    amount: pay.amount,
+                    method: pay.method,
+                    note: pay.note || '',
+                    invoice_id: pay.invoice_id || null,
+                })
+            );
         },
         saveSettings: (s) => {
             setData((d) => ({ ...d, settings: s }));
             persist(() => backend.saveSettings(s));
         },
         replaceAll: (b) => {
-            setData({
-                patients: b.patients || [],
-                visits: b.visits || [],
-                appts: b.appts || [],
-                pays: b.pays || [],
-                settings: b.settings || DEFAULT_SETTINGS,
-            });
+            setData({ ...EMPTY, ...b, settings: b.settings || DEFAULT_SETTINGS });
             persist(() => backend.replaceAll(b));
         },
         clearAll: () => {
-            setData((d) => ({ ...d, patients: [], visits: [], appts: [], pays: [] }));
+            setData((d) => ({
+                ...d,
+                patients: [],
+                visits: [],
+                appts: [],
+                pays: [],
+                findings: [],
+                plans: [],
+                items: [],
+                invoices: [],
+                prescriptions: [],
+                labs: [],
+                recalls: [],
+                files: [],
+            }));
             persist(() => backend.clearAll());
         },
+        addFinding: (f) => {
+            const row: ToothFinding = { ...f, id: uid('tf-') };
+            insert('tooth_findings', { ...row }, 'findings');
+        },
+        deleteFinding: (id: string) => drop('tooth_findings', id, 'findings'),
+        addPlan: (p) => {
+            const row: TreatmentPlan = { ...p, id: uid('pl-') };
+            insert('treatment_plans', { ...row }, 'plans');
+            return row.id;
+        },
+        setPlanStatus: (id, status) => patch('treatment_plans', id, { status }, 'plans'),
+        addItem: (i) => {
+            const row: PlanItem = { ...i, id: uid('it-') };
+            insert('plan_items', { ...row }, 'items');
+        },
+        setItemStatus: (id, status) => patch('plan_items', id, { status }, 'items'),
+        deleteItem: (id: string) => drop('plan_items', id, 'items'),
+        addInvoice: (i) => {
+            const row: Invoice = { ...i, id: uid('in-') };
+            insert('invoices', { ...row }, 'invoices');
+        },
+        setInvoiceStatus: (id, status) => patch('invoices', id, { status }, 'invoices'),
+        deleteInvoice: (id: string) => drop('invoices', id, 'invoices'),
+        addPrescription: (p) => {
+            const row: Prescription = { ...p, id: uid('rx-') };
+            insert('prescriptions', { ...row }, 'prescriptions');
+        },
+        deletePrescription: (id: string) => drop('prescriptions', id, 'prescriptions'),
+        addLab: (l) => {
+            const row: LabCase = { ...l, id: uid('lb-') };
+            insert('lab_cases', { ...row }, 'labs');
+        },
+        setLabStatus: (id, status) => patch('lab_cases', id, { status }, 'labs'),
+        deleteLab: (id: string) => drop('lab_cases', id, 'labs'),
+        addRecall: (r) => {
+            const row: Recall = { ...r, id: uid('rc-') };
+            insert('recalls', { ...row }, 'recalls');
+        },
+        setRecallStatus: (id, status) =>
+            patch('recalls', id, { status, done_at: status === 'done' ? todayISO() : '' }, 'recalls'),
+        deleteRecall: (id: string) => drop('recalls', id, 'recalls'),
+        addFile: (f) => {
+            const row: Attachment = { ...f, id: uid('at-') };
+            insert('attachments', { ...row }, 'files');
+        },
+        deleteFile: (id: string) => drop('attachments', id, 'files'),
+        upload: async (patientId, file, kind, note) => {
+            const safe = file.name.replace(/[^\w.\-]+/g, '_');
+            const path = patientId + '/' + Date.now().toString(36) + '-' + safe;
+            const stored = await backend.uploadFile(path, file);
+            const row: Attachment = {
+                id: uid('at-'),
+                patient_id: patientId,
+                kind,
+                file_name: file.name,
+                storage_path: stored,
+                mime: file.type || 'application/octet-stream',
+                size: file.size,
+                note,
+                created_at: todayISO(),
+            };
+            await backend.insert('attachments', { ...row });
+            setData((d) => ({ ...d, files: [row].concat(d.files) }));
+        },
+        openFile: (path: string) => backend.fileUrl(path),
     };
 
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

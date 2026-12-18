@@ -5,7 +5,6 @@ import { refresh, savedSession, signOut } from './auth';
 import { StoreProvider, useStore } from './store';
 import type { Session } from './types';
 import { Gate, Login } from './Login';
-import { ToothMark } from './ui';
 import { Dashboard } from './views/Dashboard';
 import { Patients } from './views/Patients';
 import { Appointments } from './views/Appointments';
@@ -41,9 +40,7 @@ function TopBar({ account, onSignOut }: { account: Session | null; onSignOut: ()
     const who = account ? account.name || account.email : s.mode === 'cloud' ? 'التطبيق المشترك' : 'وضع الجهاز';
     return (
         <div className="cl-top">
-            <div className="cl-top-mark">
-                <ToothMark />
-            </div>
+            <img className="cl-top-logo" src="./logo-320.png" alt="لوجو العيادة" />
             <div className="cl-top-text">
                 <div className="cl-top-name">{s.settings.clinicName}</div>
                 <div className="cl-top-sub">

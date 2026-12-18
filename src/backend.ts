@@ -1,5 +1,20 @@
 import { CLOUD } from './config';
-import type { Appt, Backup, ClinicSettings, Patient, Pay, Visit } from './types';
+import type {
+    Appt,
+    Attachment,
+    Backup,
+    ClinicSettings,
+    Invoice,
+    LabCase,
+    Patient,
+    Pay,
+    PlanItem,
+    Prescription,
+    Recall,
+    ToothFinding,
+    TreatmentPlan,
+    Visit,
+} from './types';
 
 export const DEFAULT_SETTINGS: ClinicSettings = {
     clinicName: 'عيادة د/ أحمد الشامى',
@@ -7,7 +22,180 @@ export const DEFAULT_SETTINGS: ClinicSettings = {
     reminder: 'أهلاً، فاكرينك بميعادك في {clinic} يوم {date} الساعة {time}. لو محتاج تغيّر الميعاد كلمنا.',
 };
 
-export type Snapshot = Backup;
+export type Table =
+    | 'patients'
+    | 'visits'
+    | 'appts'
+    | 'pays'
+    | 'tooth_findings'
+    | 'treatment_plans'
+    | 'plan_items'
+    | 'invoices'
+    | 'prescriptions'
+    | 'lab_cases'
+    | 'recalls'
+    | 'attachments';
+
+export type Row = Record<string, unknown>;
+
+export type Snapshot = {
+    patients: Patient[];
+    visits: Visit[];
+    appts: Appt[];
+    pays: Pay[];
+    findings: ToothFinding[];
+    plans: TreatmentPlan[];
+    items: PlanItem[];
+    invoices: Invoice[];
+    prescriptions: Prescription[];
+    labs: LabCase[];
+    recalls: Recall[];
+    files: Attachment[];
+    settings: ClinicSettings;
+    accessCode?: string;
+};
+
+export interface Backend {
+    kind: 'local' | 'cloud';
+    load(): Promise<Snapshot>;
+    savePatient(p: Patient): Promise<void>;
+    deletePatient(id: string): Promise<void>;
+    insert(table: Table, row: Row): Promise<void>;
+    patch(table: Table, id: string, patch: Row): Promise<void>;
+    remove(table: Table, id: string): Promise<void>;
+    saveSettings(s: ClinicSettings): Promise<void>;
+    replaceAll(b: Backup): Promise<void>;
+    clearAll(): Promise<void>;
+    uploadFile(path: string, file: File): Promise<string>;
+    fileUrl(path: string): Promise<string>;
+}
+
+/* ------------------------------------------------------------------ *
+ * Row mapping for the original four tables (camelCase in the app,
+ * snake_case in the database).
+ * ------------------------------------------------------------------ */
+
+export function patientRow(p: Patient): Row {
+    return {
+        id: p.id,
+        name: p.name,
+        phone: p.phone || '',
+        age: p.age || '',
+        sex: p.sex || 'm',
+        alerts: p.alerts || '',
+        notes: p.notes || '',
+        created_at: p.createdAt,
+        birth_date: p.birth_date || null,
+        address: p.address || '',
+        occupation: p.occupation || '',
+        medical_history: p.medical_history || '',
+        allergies: p.allergies || '',
+        medications: p.medications || '',
+        smoker: !!p.smoker,
+        pregnant: !!p.pregnant,
+        referring_doctor: p.referring_doctor || '',
+        last_visit: p.last_visit || null,
+    };
+}
+
+export function patientFrom(r: Row): Patient {
+    const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+    return {
+        id: str(r.id),
+        name: str(r.name),
+        phone: str(r.phone),
+        age: str(r.age),
+        sex: r.sex === 'f' ? 'f' : 'm',
+        alerts: str(r.alerts),
+        notes: str(r.notes),
+        createdAt: str(r.created_at),
+        birth_date: str(r.birth_date),
+        address: str(r.address),
+        occupation: str(r.occupation),
+        medical_history: str(r.medical_history),
+        allergies: str(r.allergies),
+        medications: str(r.medications),
+        smoker: !!r.smoker,
+        pregnant: !!r.pregnant,
+        referring_doctor: str(r.referring_doctor),
+        last_visit: str(r.last_visit),
+    };
+}
+
+export function visitRow(v: Visit): Row {
+    return {
+        id: v.id,
+        patient_id: v.patientId,
+        date: v.date,
+        complaint: v.complaint || '',
+        teeth: v.teeth || [],
+        procedure: v.procedure || '',
+        charge: v.charge,
+        note: v.note || '',
+    };
+}
+
+export function visitFrom(r: Row): Visit {
+    return {
+        id: String(r.id),
+        patientId: String(r.patient_id),
+        date: String(r.date),
+        complaint: r.complaint ? String(r.complaint) : '',
+        teeth: Array.isArray(r.teeth) ? (r.teeth as number[]) : [],
+        procedure: r.procedure ? String(r.procedure) : '',
+        charge: Number(r.charge) || 0,
+        note: r.note ? String(r.note) : '',
+    };
+}
+
+export function apptRow(a: Appt): Row {
+    return {
+        id: a.id,
+        patient_id: a.patientId,
+        date: a.date,
+        time: a.time,
+        duration: a.duration || '',
+        status: a.status,
+        note: a.note || '',
+    };
+}
+
+export function apptFrom(r: Row): Appt {
+    const status = String(r.status || 'booked');
+    return {
+        id: String(r.id),
+        patientId: String(r.patient_id),
+        date: String(r.date),
+        time: String(r.time || '').slice(0, 5),
+        duration: r.duration ? String(r.duration) : '',
+        status: (['booked', 'arrived', 'done', 'cancelled'].indexOf(status) >= 0 ? status : 'booked') as Appt['status'],
+        note: r.note ? String(r.note) : '',
+    };
+}
+
+export function payRow(p: Pay): Row {
+    return {
+        id: p.id,
+        patient_id: p.patientId,
+        date: p.date,
+        amount: p.amount,
+        method: p.method,
+        note: p.note || '',
+        invoice_id: p.invoice_id || null,
+    };
+}
+
+export function payFrom(r: Row): Pay {
+    return {
+        id: String(r.id),
+        patientId: String(r.patient_id),
+        date: String(r.date),
+        amount: Number(r.amount) || 0,
+        method: String(r.method || 'كاش'),
+        note: r.note ? String(r.note) : '',
+        invoice_id: r.invoice_id ? String(r.invoice_id) : '',
+    };
+}
 
 /** Reads the optional access code that can gate the open-link door. */
 export async function fetchAccessCode(): Promise<string> {
@@ -25,32 +213,25 @@ export async function fetchAccessCode(): Promise<string> {
     }
 }
 
-export interface Backend {
-    kind: 'local' | 'cloud';
-    load(): Promise<Snapshot>;
-    savePatient(p: Patient): Promise<void>;
-    deletePatient(id: string): Promise<void>;
-    addVisit(v: Visit): Promise<void>;
-    addPay(p: Pay): Promise<void>;
-    addAppt(a: Appt): Promise<void>;
-    patchAppt(id: string, patch: Partial<Appt>): Promise<void>;
-    deleteAppt(id: string): Promise<void>;
-    saveSettings(s: ClinicSettings): Promise<void>;
-    replaceAll(b: Backup): Promise<void>;
-    clearAll(): Promise<void>;
-}
-
 /* ------------------------------------------------------------------ *
- * Device storage: used only when no server is configured.
+ * Device storage (only used when no server is configured)
  * ------------------------------------------------------------------ */
 
-const KEY = {
-    patients: 'clinic.patients.v1',
-    visits: 'clinic.visits.v1',
-    appts: 'clinic.appts.v1',
-    pays: 'clinic.pays.v1',
-    settings: 'clinic.settings.v1',
+const KEY: Record<Table, string> = {
+    patients: 'clinic.patients.v2',
+    visits: 'clinic.visits.v2',
+    appts: 'clinic.appts.v2',
+    pays: 'clinic.pays.v2',
+    tooth_findings: 'clinic.findings.v1',
+    treatment_plans: 'clinic.plans.v1',
+    plan_items: 'clinic.items.v1',
+    invoices: 'clinic.invoices.v1',
+    prescriptions: 'clinic.prescriptions.v1',
+    lab_cases: 'clinic.labs.v1',
+    recalls: 'clinic.recalls.v1',
+    attachments: 'clinic.files.v1',
 };
+const SETTINGS_KEY = 'clinic.settings.v2';
 
 function read<T>(key: string, fallback: T): T {
     try {
@@ -72,177 +253,98 @@ export class LocalBackend implements Backend {
 
     async load(): Promise<Snapshot> {
         return {
-            patients: read<Patient[]>(KEY.patients, []),
-            visits: read<Visit[]>(KEY.visits, []),
-            appts: read<Appt[]>(KEY.appts, []),
-            pays: read<Pay[]>(KEY.pays, []),
-            settings: read<ClinicSettings>(KEY.settings, DEFAULT_SETTINGS),
+            patients: read<Patient[]>(KEY.patients, []).map(patientFrom),
+            visits: read<Visit[]>(KEY.visits, []).map(visitFrom),
+            appts: read<Appt[]>(KEY.appts, []).map(apptFrom),
+            pays: read<Pay[]>(KEY.pays, []).map(payFrom),
+            findings: read<ToothFinding[]>(KEY.tooth_findings, []),
+            plans: read<TreatmentPlan[]>(KEY.treatment_plans, []),
+            items: read<PlanItem[]>(KEY.plan_items, []),
+            invoices: read<Invoice[]>(KEY.invoices, []),
+            prescriptions: read<Prescription[]>(KEY.prescriptions, []),
+            labs: read<LabCase[]>(KEY.lab_cases, []),
+            recalls: read<Recall[]>(KEY.recalls, []),
+            files: read<Attachment[]>(KEY.attachments, []),
+            settings: read<ClinicSettings>(SETTINGS_KEY, DEFAULT_SETTINGS),
             accessCode: '',
         };
     }
 
     async savePatient(p: Patient): Promise<void> {
-        const list = read<Patient[]>(KEY.patients, []);
-        const next = list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [p].concat(list);
+        const rows = read<Row[]>(KEY.patients, []);
+        const row = patientRow(p);
+        const next = rows.some((x) => x.id === p.id) ? rows.map((x) => (x.id === p.id ? row : x)) : [row].concat(rows);
         write(KEY.patients, next);
     }
 
     async deletePatient(id: string): Promise<void> {
-        write(KEY.patients, read<Patient[]>(KEY.patients, []).filter((p) => p.id !== id));
-        write(KEY.visits, read<Visit[]>(KEY.visits, []).filter((v) => v.patientId !== id));
-        write(KEY.appts, read<Appt[]>(KEY.appts, []).filter((a) => a.patientId !== id));
-        write(KEY.pays, read<Pay[]>(KEY.pays, []).filter((p) => p.patientId !== id));
-    }
-
-    async addVisit(v: Visit): Promise<void> {
-        write(KEY.visits, [v].concat(read<Visit[]>(KEY.visits, [])));
-    }
-
-    async addPay(p: Pay): Promise<void> {
-        write(KEY.pays, [p].concat(read<Pay[]>(KEY.pays, [])));
-    }
-
-    async addAppt(a: Appt): Promise<void> {
-        write(KEY.appts, read<Appt[]>(KEY.appts, []).concat([a]));
-    }
-
-    async patchAppt(id: string, patch: Partial<Appt>): Promise<void> {
-        write(
-            KEY.appts,
-            read<Appt[]>(KEY.appts, []).map((a) => (a.id === id ? { ...a, ...patch, id: a.id } : a))
+        write(KEY.patients, read<Row[]>(KEY.patients, []).filter((p) => p.id !== id));
+        (['visits', 'appts', 'pays', 'tooth_findings', 'treatment_plans', 'plan_items', 'invoices', 'prescriptions', 'lab_cases', 'recalls', 'attachments'] as Table[]).forEach(
+            (table) => {
+                write(KEY[table], read<Row[]>(KEY[table], []).filter((r) => r.patient_id !== id && r.patientId !== id));
+            }
         );
     }
 
-    async deleteAppt(id: string): Promise<void> {
-        write(KEY.appts, read<Appt[]>(KEY.appts, []).filter((a) => a.id !== id));
+    async insert(table: Table, row: Row): Promise<void> {
+        write(KEY[table], [row].concat(read<Row[]>(KEY[table], [])));
+    }
+
+    async patch(table: Table, id: string, patch: Row): Promise<void> {
+        write(KEY[table], read<Row[]>(KEY[table], []).map((r) => (r.id === id ? { ...r, ...patch, id } : r)));
+    }
+
+    async remove(table: Table, id: string): Promise<void> {
+        write(KEY[table], read<Row[]>(KEY[table], []).filter((r) => r.id !== id));
     }
 
     async saveSettings(s: ClinicSettings): Promise<void> {
-        write(KEY.settings, s);
+        write(SETTINGS_KEY, s);
     }
 
     async replaceAll(b: Backup): Promise<void> {
-        write(KEY.patients, b.patients || []);
-        write(KEY.visits, b.visits || []);
-        write(KEY.appts, b.appts || []);
-        write(KEY.pays, b.pays || []);
-        write(KEY.settings, b.settings || DEFAULT_SETTINGS);
+        write(KEY.patients, (b.patients || []).map(patientRow));
+        write(KEY.visits, (b.visits || []).map(visitRow));
+        write(KEY.appts, (b.appts || []).map(apptRow));
+        write(KEY.pays, (b.pays || []).map(payRow));
+        write(KEY.tooth_findings, b.findings || []);
+        write(KEY.treatment_plans, b.plans || []);
+        write(KEY.plan_items, b.items || []);
+        write(KEY.invoices, b.invoices || []);
+        write(KEY.prescriptions, b.prescriptions || []);
+        write(KEY.lab_cases, b.labs || []);
+        write(KEY.recalls, b.recalls || []);
+        write(KEY.attachments, b.files || []);
+        write(SETTINGS_KEY, b.settings || DEFAULT_SETTINGS);
     }
 
     async clearAll(): Promise<void> {
-        write(KEY.patients, []);
-        write(KEY.visits, []);
-        write(KEY.appts, []);
-        write(KEY.pays, []);
+        (Object.keys(KEY) as Table[]).forEach((t) => write(KEY[t], []));
+    }
+
+    async uploadFile(path: string, file: File): Promise<string> {
+        // Device mode keeps the picture inline, so it survives a reload.
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('قراءة الملف فشلت'));
+            reader.readAsDataURL(file);
+        });
+        return 'inline:' + path + '|' + dataUrl;
+    }
+
+    async fileUrl(path: string): Promise<string> {
+        if (path.startsWith('inline:')) {
+            const i = path.indexOf('|');
+            return i > 0 ? path.slice(i + 1) : '';
+        }
+        return '';
     }
 }
 
 /* ------------------------------------------------------------------ *
- * Server storage: Supabase REST. Used only when configured AND signed in.
- * Every call carries the signed-in user's token, so the database's own
- * row-level rules decide what that account may read or write.
+ * Server storage: Supabase REST + Storage, with the signed-in token.
  * ------------------------------------------------------------------ */
-
-type Row = Record<string, unknown>;
-
-function patientRow(p: Patient): Row {
-    return {
-        id: p.id,
-        name: p.name,
-        phone: p.phone || '',
-        age: p.age || '',
-        sex: p.sex || 'm',
-        alerts: p.alerts || '',
-        notes: p.notes || '',
-        created_at: p.createdAt,
-    };
-}
-
-function patientFrom(r: Row): Patient {
-    return {
-        id: String(r.id),
-        name: String(r.name || ''),
-        phone: String(r.phone || ''),
-        age: r.age ? String(r.age) : '',
-        sex: r.sex === 'f' ? 'f' : 'm',
-        alerts: r.alerts ? String(r.alerts) : '',
-        notes: r.notes ? String(r.notes) : '',
-        createdAt: String(r.created_at || ''),
-    };
-}
-
-function visitRow(v: Visit): Row {
-    return {
-        id: v.id,
-        patient_id: v.patientId,
-        date: v.date,
-        complaint: v.complaint || '',
-        teeth: v.teeth || [],
-        procedure: v.procedure || '',
-        charge: v.charge,
-        note: v.note || '',
-    };
-}
-
-function visitFrom(r: Row): Visit {
-    return {
-        id: String(r.id),
-        patientId: String(r.patient_id),
-        date: String(r.date),
-        complaint: r.complaint ? String(r.complaint) : '',
-        teeth: Array.isArray(r.teeth) ? (r.teeth as number[]) : [],
-        procedure: r.procedure ? String(r.procedure) : '',
-        charge: Number(r.charge) || 0,
-        note: r.note ? String(r.note) : '',
-    };
-}
-
-function apptRow(a: Appt): Row {
-    return {
-        id: a.id,
-        patient_id: a.patientId,
-        date: a.date,
-        time: a.time,
-        duration: a.duration || '',
-        status: a.status,
-        note: a.note || '',
-    };
-}
-
-function apptFrom(r: Row): Appt {
-    const status = String(r.status || 'booked');
-    return {
-        id: String(r.id),
-        patientId: String(r.patient_id),
-        date: String(r.date),
-        time: String(r.time || '').slice(0, 5),
-        duration: r.duration ? String(r.duration) : '',
-        status: (['booked', 'arrived', 'done', 'cancelled'].indexOf(status) >= 0 ? status : 'booked') as Appt['status'],
-        note: r.note ? String(r.note) : '',
-    };
-}
-
-function payRow(p: Pay): Row {
-    return {
-        id: p.id,
-        patient_id: p.patientId,
-        date: p.date,
-        amount: p.amount,
-        method: p.method,
-        note: p.note || '',
-    };
-}
-
-function payFrom(r: Row): Pay {
-    return {
-        id: String(r.id),
-        patientId: String(r.patient_id),
-        date: String(r.date),
-        amount: Number(r.amount) || 0,
-        method: String(r.method || 'كاش'),
-        note: r.note ? String(r.note) : '',
-    };
-}
 
 export class CloudBackend implements Backend {
     kind = 'cloud' as const;
@@ -282,43 +384,46 @@ export class CloudBackend implements Backend {
         return Array.isArray(data) ? (data as Row[]) : [];
     }
 
-    private async insert(table: string, row: Row): Promise<void> {
-        await this.call(table, {
-            method: 'POST',
-            headers: { Prefer: 'return=minimal' },
-            body: JSON.stringify(row),
-        });
-    }
-
-    private async patch(table: string, id: string, row: Row): Promise<void> {
-        await this.call(table + '?id=eq.' + encodeURIComponent(id), {
-            method: 'PATCH',
-            headers: { Prefer: 'return=minimal' },
-            body: JSON.stringify(row),
-        });
-    }
-
-    private async remove(table: string, id: string): Promise<void> {
-        await this.call(table + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    /** Same as rows(), but a table that is missing or refused does not sink the whole app. */
+    private async rowsSafe(path: string): Promise<Row[]> {
+        try {
+            return await this.rows(path);
+        } catch (e) {
+            return [];
+        }
     }
 
     async load(): Promise<Snapshot> {
-        // Both roles see the money screens; only settings are doctor-only, and the
-        // database is what enforces that.
-        const money = true;
-        const [patients, visits, appts, pays, settings] = await Promise.all([
-            this.rows('patients?select=*&order=name.asc'),
-            this.rows('visits?select=*&order=date.desc'),
-            this.rows('appts?select=*&order=date.asc'),
-            money ? this.rows('pays?select=*&order=date.desc') : Promise.resolve([] as Row[]),
-            this.rows('clinic_settings?select=*&limit=1'),
-        ]);
+        const [patients, visits, appts, pays, findings, plans, items, invoices, prescriptions, labs, recalls, files, settings] =
+            await Promise.all([
+                this.rows('patients?select=*&order=name.asc'),
+                this.rows('visits?select=*&order=date.desc'),
+                this.rows('appts?select=*&order=date.asc'),
+                this.rows('pays?select=*&order=date.desc'),
+                this.rowsSafe('tooth_findings?select=*&order=recorded_at.desc'),
+                this.rowsSafe('treatment_plans?select=*&order=created_at.desc'),
+                this.rowsSafe('plan_items?select=*&order=seq.asc'),
+                this.rowsSafe('invoices?select=*&order=date.desc'),
+                this.rowsSafe('prescriptions?select=*&order=date.desc'),
+                this.rowsSafe('lab_cases?select=*&order=due_date.asc'),
+                this.rowsSafe('recalls?select=*&order=due_date.asc'),
+                this.rowsSafe('attachments?select=*&order=created_at.desc'),
+                this.rowsSafe('clinic_settings?select=*&limit=1'),
+            ]);
         const s = settings[0];
         return {
             patients: patients.map(patientFrom),
             visits: visits.map(visitFrom),
             appts: appts.map(apptFrom),
             pays: pays.map(payFrom),
+            findings: findings as unknown as ToothFinding[],
+            plans: plans as unknown as TreatmentPlan[],
+            items: (items as unknown as PlanItem[]).map((i) => ({ ...i, cost: Number(i.cost) || 0, tooth: i.tooth === null ? null : Number(i.tooth) })),
+            invoices: (invoices as unknown as Invoice[]).map((i) => ({ ...i, total: Number(i.total) || 0, items: i.items || [] })),
+            prescriptions: prescriptions as unknown as Prescription[],
+            labs: (labs as unknown as LabCase[]).map((l) => ({ ...l, cost: Number(l.cost) || 0 })),
+            recalls: recalls as unknown as Recall[],
+            files: files as unknown as Attachment[],
             settings: s
                 ? {
                       clinicName: String(s.clinic_name || DEFAULT_SETTINGS.clinicName),
@@ -332,37 +437,33 @@ export class CloudBackend implements Backend {
 
     async savePatient(p: Patient): Promise<void> {
         const existing = await this.rows('patients?select=id&id=eq.' + encodeURIComponent(p.id));
-        if (existing.length) await this.patch('patients', p.id, patientRow(p));
-        else await this.insert('patients', patientRow(p));
+        const row = patientRow(p);
+        if (existing.length) await this.patch('patients', p.id, row);
+        else await this.insert('patients', row);
     }
 
     async deletePatient(id: string): Promise<void> {
         await this.remove('patients', id);
     }
 
-    async addVisit(v: Visit): Promise<void> {
-        await this.insert('visits', visitRow(v));
+    async insert(table: Table, row: Row): Promise<void> {
+        await this.call(table, {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify(row),
+        });
     }
 
-    async addPay(p: Pay): Promise<void> {
-        await this.insert('pays', payRow(p));
+    async patch(table: Table, id: string, patch: Row): Promise<void> {
+        await this.call(table + '?id=eq.' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify(patch),
+        });
     }
 
-    async addAppt(a: Appt): Promise<void> {
-        await this.insert('appts', apptRow(a));
-    }
-
-    async patchAppt(id: string, patch: Partial<Appt>): Promise<void> {
-        const row: Row = {};
-        if (patch.status) row.status = patch.status;
-        if (patch.date) row.date = patch.date;
-        if (patch.time) row.time = patch.time;
-        if (patch.note !== undefined) row.note = patch.note;
-        await this.patch('appts', id, row);
-    }
-
-    async deleteAppt(id: string): Promise<void> {
-        await this.remove('appts', id);
+    async remove(table: Table, id: string): Promise<void> {
+        await this.call(table + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
     }
 
     async saveSettings(s: ClinicSettings): Promise<void> {
@@ -381,5 +482,32 @@ export class CloudBackend implements Backend {
 
     async clearAll(): Promise<void> {
         throw new Error('المسح الكامل مش متاح من التطبيق في وضع السيرفر.');
+    }
+
+    async uploadFile(path: string, file: File): Promise<string> {
+        const res = await fetch(CLOUD.url + '/storage/v1/object/xrays/' + path, {
+            method: 'POST',
+            headers: {
+                apikey: CLOUD.key,
+                Authorization: 'Bearer ' + this.token,
+                'Content-Type': file.type || 'application/octet-stream',
+                'x-upsert': 'true',
+            },
+            body: file,
+        });
+        if (!res.ok) {
+            const detail = await res.text().catch(() => '');
+            throw new Error('رفع الملف فشل (' + res.status + ') ' + detail.slice(0, 120));
+        }
+        return path;
+    }
+
+    async fileUrl(path: string): Promise<string> {
+        const res = await fetch(CLOUD.url + '/storage/v1/object/authenticated/xrays/' + path, {
+            headers: { apikey: CLOUD.key, Authorization: 'Bearer ' + this.token },
+        });
+        if (!res.ok) throw new Error('مش قادر أفتح الملف (' + res.status + ')');
+        const blob = await res.blob();
+        return URL.createObjectURL(blob);
     }
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { CLOUD, CLINIC } from './config';
 import { signIn } from './auth';
 import type { Session } from './types';
-import { Btn, Field, TextInput, ToothMark } from './ui';
+import { Btn, Field, TextInput } from './ui';
 
 export function Login({
     onSignedIn,
@@ -39,9 +39,7 @@ export function Login({
     return (
         <div className="cl-gate">
             <div className="cl-gate-card">
-                <div className="cl-gate-mark">
-                    <ToothMark />
-                </div>
+                <img className="cl-gate-logo" src="./logo-320.png" alt="لوجو العيادة" />
                 <div className="cl-gate-title">{CLINIC.name}</div>
                 <div className="cl-gate-sub">تطبيق المرضى والمواعيد والحسابات</div>
 
@@ -113,9 +111,7 @@ export function Gate({ onPass, check }: { onPass: () => void; check: (value: str
     return (
         <div className="cl-gate">
             <div className="cl-gate-card">
-                <div className="cl-gate-mark">
-                    <ToothMark />
-                </div>
+                <img className="cl-gate-logo" src="./logo-320.png" alt="لوجو العيادة" />
                 <div className="cl-gate-title">{CLINIC.name}</div>
                 <div className="cl-gate-sub">التطبيق محمي بكود دخول</div>
                 <form className="cl-gate-form" onSubmit={submit}>
