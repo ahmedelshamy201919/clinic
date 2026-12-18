@@ -17,7 +17,21 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
     const [confirmClear, setConfirmClear] = React.useState(false);
 
     const exportJson = JSON.stringify(
-        { patients: s.patients, visits: s.visits, appts: s.appts, pays: s.pays, settings: s.settings } as Backup,
+        {
+            patients: s.patients,
+            visits: s.visits,
+            appts: s.appts,
+            pays: s.pays,
+            settings: s.settings,
+            findings: s.findings,
+            plans: s.plans,
+            items: s.items,
+            invoices: s.invoices,
+            prescriptions: s.prescriptions,
+            labs: s.labs,
+            recalls: s.recalls,
+            files: s.files,
+        } as Backup,
         null,
         1
     );
@@ -42,7 +56,7 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                 return;
             }
             s.replaceAll(parsed);
-            setMsg('تم استيراد البيانات.');
+            setMsg('تم استيراد البيانات. لو فيه صور في النسخة، ارفعها تاني.');
             setImportText('');
         } catch (e) {
             setMsg('الكلام اللي لصقته مش JSON صحيح.');
@@ -142,25 +156,25 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                         <TextArea readOnly value={exportJson} className="cl-json" />
                     </Field>
                     <CopyButton text={exportJson} label="انسخ النسخة" />
-                    {s.mode === 'local' ? (
-                        <>
-                            <Field label="استرجاع نسخة" hint="الصق النسخة هنا واضغط استيراد.">
-                                <TextArea
-                                    value={importText}
-                                    onChange={(e) => setImportText(e.target.value)}
-                                    placeholder='{"patients":[...]}'
-                                    className="cl-json"
-                                />
-                            </Field>
-                            <div className="cl-form-actions">
-                                <Btn tone="plain" onClick={doImport}>
-                                    استيراد
-                                </Btn>
-                            </div>
-                        </>
-                    ) : (
-                        <p className="cl-help">الاسترجاع من نسخة بيتم من إعدادات السيرفر، مش من هنا.</p>
-                    )}
+                    <Field label="استرجاع نسخة" hint="الصق النسخة هنا واضغط استيراد. الاسترجاع بيستبدل البيانات الحالية كلها.">
+                        <TextArea
+                            value={importText}
+                            onChange={(e) => setImportText(e.target.value)}
+                            placeholder='{"patients":[...]}'
+                            className="cl-json"
+                        />
+                    </Field>
+                    <div className="cl-form-actions">
+                        <Btn tone="plain" onClick={doImport}>
+                            استيراد
+                        </Btn>
+                    </div>
+                    {s.mode === 'cloud' ? (
+                        <p className="cl-help">
+                            الاسترجاع بيستبدل كل البيانات اللي على السيرفر بالنسخة اللي لصقتها. الصور والأشعة نفسها مش جوه النسخة،
+                            فبياناتها بترجع لكن الملفات نفسها لأ.
+                        </p>
+                    ) : null}
                     {msg ? <div className="cl-help">{msg}</div> : null}
                 </div>
             ) : null}

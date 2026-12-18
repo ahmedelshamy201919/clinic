@@ -214,6 +214,7 @@ export function StoreProvider({
             return patient.id;
         },
         deletePatient: (id: string) => {
+            const paths = data.files.filter((f) => f.patient_id === id).map((f) => f.storage_path);
             setData((d) => ({
                 ...d,
                 patients: d.patients.filter((p) => p.id !== id),
@@ -229,7 +230,14 @@ export function StoreProvider({
                 recalls: d.recalls.filter((r) => r.patient_id !== id),
                 files: d.files.filter((f) => f.patient_id !== id),
             }));
-            persist(() => backend.deletePatient(id));
+            persist(async () => {
+                try {
+                    await backend.deleteFiles(paths);
+                } catch (e) {
+                    // the rows still go; a leftover object is reported by the file's own delete
+                }
+                await backend.deletePatient(id);
+            });
         },
         addVisit: (input) => {
             const paid = Number(input.paid) || 0;
@@ -379,7 +387,11 @@ export function StoreProvider({
             const row: Attachment = { ...f, id: uid('at-') };
             insert('attachments', { ...row }, 'files');
         },
-        deleteFile: (id: string) => drop('attachments', id, 'files'),
+        deleteFile: (id: string) => {
+            const file = data.files.filter((f) => f.id === id)[0];
+            drop('attachments', id, 'files');
+            if (file) persist(() => backend.deleteFiles([file.storage_path]));
+        },
         upload: async (patientId, file, kind, note) => {
             const safe = file.name.replace(/[^\w.\-]+/g, '_');
             const path = patientId + '/' + Date.now().toString(36) + '-' + safe;

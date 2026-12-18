@@ -80,6 +80,7 @@ export interface Backend {
     clearAll(): Promise<void>;
     uploadFile(path: string, file: File): Promise<string>;
     fileUrl(path: string): Promise<string>;
+    deleteFiles(paths: string[]): Promise<void>;
 }
 
 /* ------------------------------------------------------------------ *
@@ -352,6 +353,10 @@ export class LocalBackend implements Backend {
         }
         return '';
     }
+
+    async deleteFiles(): Promise<void> {
+        // device mode keeps the picture inline in the row, so there is nothing to remove
+    }
 }
 
 /* ------------------------------------------------------------------ *
@@ -488,10 +493,6 @@ export class CloudBackend implements Backend {
         });
     }
 
-    async replaceAll(): Promise<void> {
-        throw new Error('الاستيراد من الجهاز مش متاح في وضع السيرفر.');
-    }
-
     async clearAll(): Promise<void> {
         throw new Error('المسح الكامل مش متاح من التطبيق في وضع السيرفر.');
     }
@@ -521,5 +522,70 @@ export class CloudBackend implements Backend {
         if (!res.ok) throw new Error('مش قادر أفتح الملف (' + res.status + ')');
         const blob = await res.blob();
         return URL.createObjectURL(blob);
+    }
+
+    /** Removes the stored objects themselves, so deleting a patient does not leave orphan X-rays. */
+    async deleteFiles(paths: string[]): Promise<void> {
+        const list = paths.filter((p) => p && !p.startsWith('inline:'));
+        if (!list.length) return;
+        const res = await fetch(CLOUD.url + '/storage/v1/object/xrays', {
+            method: 'DELETE',
+            headers: {
+                apikey: CLOUD.key,
+                Authorization: 'Bearer ' + this.token,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ prefixes: list }),
+        });
+        if (!res.ok && res.status !== 404) {
+            const detail = await res.text().catch(() => '');
+            throw new Error('مسح الملفات فشل (' + res.status + ') ' + detail.slice(0, 120));
+        }
+    }
+
+    private async wipe(table: Table): Promise<void> {
+        await this.call(table + '?id=not.is.null', { method: 'DELETE' });
+    }
+
+    /** Full restore from a backup: replaces every table, parents before children. */
+    async replaceAll(b: Backup): Promise<void> {
+        const children: Table[] = [
+            'plan_items',
+            'treatment_plans',
+            'tooth_findings',
+            'invoices',
+            'prescriptions',
+            'lab_cases',
+            'recalls',
+            'attachments',
+            'visits',
+            'appts',
+            'pays',
+        ];
+        for (const t of children) await this.wipe(t);
+        await this.wipe('patients');
+
+        const push = async (table: Table, rows: Row[]) => {
+            if (!rows.length) return;
+            await this.call(table, {
+                method: 'POST',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify(rows.map(cleanRow)),
+            });
+        };
+
+        await push('patients', (b.patients || []).map(patientRow));
+        await push('visits', (b.visits || []).map(visitRow));
+        await push('appts', (b.appts || []).map(apptRow));
+        await push('pays', (b.pays || []).map(payRow));
+        await push('tooth_findings', (b.findings || []) as unknown as Row[]);
+        await push('treatment_plans', (b.plans || []) as unknown as Row[]);
+        await push('plan_items', (b.items || []) as unknown as Row[]);
+        await push('invoices', (b.invoices || []) as unknown as Row[]);
+        await push('prescriptions', (b.prescriptions || []) as unknown as Row[]);
+        await push('lab_cases', (b.labs || []) as unknown as Row[]);
+        await push('recalls', (b.recalls || []) as unknown as Row[]);
+        await push('attachments', (b.files || []) as unknown as Row[]);
+        if (b.settings) await this.saveSettings(b.settings);
     }
 }
