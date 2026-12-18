@@ -77,7 +77,7 @@ type StoreValue = Snapshot & {
     invValue: () => number;
     lowStock: () => { item: InvItem; stock: number }[];
     materialsFor: (procedure: string) => ProcMaterial[];
-    addInvItem: (i: Omit<InvItem, 'id' | 'created_at'>) => string;
+    addInvItem: (i: Omit<InvItem, 'id' | 'created_at'>) => Promise<string>;
     patchInvItem: (id: string, patch: Partial<InvItem>) => void;
     deleteInvItem: (id: string) => void;
     addInvMove: (m: Omit<InvMove, 'id' | 'created_at' | 'created_by'>) => void;
@@ -503,8 +503,9 @@ export function StoreProvider({
                 min_qty: Number(input.min_qty) || 0,
                 created_at: new Date().toISOString(),
             };
-            insert('inv_items', { ...row }, 'invItems');
-            return row.id;
+            setData((d) => ({ ...d, invItems: [row].concat(d.invItems) }));
+            // the opening stock move points at this row, so the insert has to land first
+            return backend.insert('inv_items', { ...row }).then(() => row.id);
         },
         patchInvItem: (id, changes) => patch('inv_items', id, { ...changes }, 'invItems'),
         deleteInvItem: (id) => drop('inv_items', id, 'invItems'),

@@ -198,7 +198,11 @@ function NewItem({ onDone }: { onDone: () => void }) {
             setErr('اكتب اسم الصنف.');
             return;
         }
-        const id = s.addInvItem({
+        void addItem();
+    };
+
+    const addItem = async () => {
+        const id = await s.addInvItem({
             name: name.trim(),
             unit,
             category,
