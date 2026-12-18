@@ -61,3 +61,20 @@ src/
   views/         الشاشات
 docs/schema.sql  سكيما قاعدة البيانات + قواعد الصلاحيات (RLS)
 ```
+
+## النشر (GitHub Pages)
+
+الموقع شغال على: https://ahmedelshamy201919.github.io/clinic/
+
+- فرع `main` = ملفات الموقع الجاهزة (اللي بتتنشر).
+- فرع `source` = كود المشروع كامل (اللي بتعدل فيه).
+
+بعد أي تعديل:
+
+```bash
+npm run build
+# ارفع محتوى dist/ على فرع main، والكود على فرع source
+```
+
+إعدادات النشر في المستودع: Settings → Pages → Deploy from a branch → `main` / root.
+لو الاستضافة دي اتلغت، نفس الـ dist بيشتغل على أي استضافة ثابتة تانية (Netlify، Cloudflare Pages، استضافة عادية).
