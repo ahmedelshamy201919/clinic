@@ -1,12 +1,33 @@
 import { LOWER, STATUS_STYLE, TOOTH_NAME, UPPER, type ToothDef } from './dental';
 import type { ToothStatus } from './types';
 
-/** Crown outline per tooth type, drawn in a 24 x 30 box, root towards the top. */
+/*
+ * Odontogram: each tooth is drawn with its crown at the occlusal edge and its
+ * roots pointing away from the midline, laid along a curved arch. Local
+ * coordinates put the occlusal edge at y = 0, the crown body below it and the
+ * roots furthest away, so one drawing serves both arches (the upper arch is
+ * flipped vertically).
+ */
+
 const CROWN: Record<ToothDef['kind'], string> = {
-    incisor: 'M6 6 Q12 3 18 6 L17 22 Q12 26 7 22 Z',
-    canine: 'M6 6 Q12 2 18 6 L16 18 Q12 27 8 18 Z',
-    premolar: 'M5 7 Q12 3 19 7 L18 19 Q12 26 6 19 Z',
-    molar: 'M4 7 Q12 2 20 7 L19 19 Q16 26 12 26 Q8 26 5 19 Z',
+    incisor: 'M-9.5,-1 Q0,-3 9.5,-1 L8.5,15 Q0,19 -8.5,15 Z',
+    canine: 'M0,-6 L9,3 L7.5,15 Q0,19 -7.5,15 L-9,3 Z',
+    premolar: 'M-8.5,2 Q-5.5,-3.5 -2.5,0.5 Q0,3.5 2.5,0.5 Q5.5,-3.5 8.5,2 L8.5,15 Q0,19.5 -8.5,15 Z',
+    molar: 'M-11,2 Q-8,-3.5 -5,0.5 Q-2.5,3.5 0,1.5 Q2.5,3.5 5,0.5 Q8,-3.5 11,2 L10,15.5 Q0,20.5 -10,15.5 Z',
+};
+
+/** Root strokes per kind: [path, width] in local coordinates. */
+const ROOTS: Record<ToothDef['kind'], [string, number][]> = {
+    incisor: [['M0,14 L0,38', 5]],
+    canine: [['M0,14 L0,42', 5.5]],
+    premolar: [
+        ['M-3,14 L-4.5,34', 3.6],
+        ['M3,14 L4.5,34', 3.6],
+    ],
+    molar: [
+        ['M-5.5,14 L-7,33', 4],
+        ['M5.5,14 L7,33', 4],
+    ],
 };
 
 function Tooth({
@@ -20,58 +41,98 @@ function Tooth({
     active: boolean;
     onPick: (n: number) => void;
 }) {
-    const style = STATUS_STYLE[status];
-    const off = def.slot - 7.5;
-    const curve = off * off * 0.16;
-    const tilt = off * 3.4;
+    const st = STATUS_STYLE[status];
     const upper = def.arch === 'upper';
-    const fill = status === 'sound' ? '#ffffff' : style.wash;
-    const stroke = status === 'sound' ? '#b9c4cb' : style.color;
+    const off = def.slot - 7.5;
+    const cell = 30;
+    const x = cell / 2 + def.slot * cell;
+    const curve = off * off * 0.42;
+    const y = upper ? 96 - curve : 34 + curve;
+    const tilt = off * 2.6;
+    const scale = 1 - Math.abs(off) * 0.012;
+    const crownFill = status === 'sound' ? '#ffffff' : st.wash;
+    const stroke = status === 'sound' ? '#9fb0ba' : st.color;
+    const rootColor = status === 'missing' ? '#d3dade' : status === 'implant' ? '#8d9aa3' : '#c3ced5';
 
     return (
-        <button
-            type="button"
+        <g
             className={'dc-tooth' + (active ? ' is-active' : '')}
-            aria-pressed={active}
-            aria-label={'ضرس ' + def.n + ' — ' + TOOTH_NAME[def.n] + ' — ' + style.label}
-            title={def.n + ' · ' + TOOTH_NAME[def.n] + ' · ' + style.label}
+            transform={'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + (upper ? -tilt : tilt).toFixed(1) + ') scale(' + scale.toFixed(3) + ')'}
             onClick={() => onPick(def.n)}
-            style={{
-                transform: 'translateY(' + (upper ? curve : -curve).toFixed(1) + 'px) rotate(' + (upper ? tilt : -tilt).toFixed(1) + 'deg)',
+            role="button"
+            tabIndex={0}
+            aria-label={'ضرس ' + def.n + ' — ' + TOOTH_NAME[def.n] + ' — ' + st.label}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onPick(def.n);
+                }
             }}
         >
-            <svg viewBox="0 0 24 30" width="20" height="26" aria-hidden="true">
+            <g transform={upper ? 'scale(1,-1)' : undefined}>
+                {status !== 'missing' && status !== 'implant'
+                    ? ROOTS[def.kind].map(([d, w], i) => (
+                          <path key={i} d={d} stroke={rootColor} strokeWidth={w} strokeLinecap="round" fill="none" />
+                      ))
+                    : null}
+                {status === 'implant' ? (
+                    <g stroke={rootColor} strokeWidth="4.6" strokeLinecap="round">
+                        <line x1="0" y1="14" x2="0" y2="34" />
+                        <line x1="-5" y1="18" x2="5" y2="18" strokeWidth="1.6" />
+                        <line x1="-5" y1="23" x2="5" y2="23" strokeWidth="1.6" />
+                        <line x1="-4" y1="28" x2="4" y2="28" strokeWidth="1.6" />
+                    </g>
+                ) : null}
                 <path
                     d={CROWN[def.kind]}
-                    fill={fill}
+                    fill={status === 'missing' ? '#f4f6f7' : crownFill}
                     stroke={stroke}
-                    strokeWidth={status === 'sound' ? 1.1 : 1.4}
+                    strokeWidth={status === 'sound' ? 1.1 : 1.5}
                     strokeLinejoin="round"
-                    transform={upper ? 'rotate(180 12 15)' : undefined}
+                    strokeDasharray={status === 'missing' ? '2.5 2.5' : undefined}
                 />
-                {status === 'missing' ? (
-                    <g stroke={style.color} strokeWidth="1.6" strokeLinecap="round">
-                        <line x1="7" y1="9" x2="17" y2="21" />
-                        <line x1="17" y1="9" x2="7" y2="21" />
+                {status === 'caries' ? (
+                    <g fill={st.color} opacity="0.85">
+                        <circle cx="-2.5" cy="9" r="2.1" />
+                        <circle cx="2.4" cy="6.5" r="1.5" />
                     </g>
+                ) : null}
+                {status === 'filled' ? (
+                    <path d="M-5,6 H5 V12 H-5 Z" fill={st.color} opacity="0.75" />
                 ) : null}
                 {status === 'rct' ? (
-                    <g stroke={style.color} strokeWidth="1.2" strokeLinecap="round">
-                        <line x1="12" y1="8" x2="12" y2="20" />
+                    <g stroke={st.color} strokeWidth="1.5" strokeLinecap="round">
+                        <line x1="-1.8" y1="4" x2="-2.6" y2="30" />
+                        <line x1="1.8" y1="4" x2="2.6" y2="30" />
                     </g>
                 ) : null}
-                {status === 'implant' ? (
-                    <g stroke={style.color} strokeWidth="1.1" strokeLinecap="round">
-                        <line x1="10" y1="10" x2="10" y2="20" />
-                        <line x1="14" y1="10" x2="14" y2="20" />
+                {status === 'crown' ? (
+                    <path d="M-9,3 H9" stroke={st.color} strokeWidth="3" strokeLinecap="round" opacity="0.55" />
+                ) : null}
+                {status === 'bridge' ? (
+                    <g stroke={st.color} strokeWidth="2.4" strokeLinecap="round" opacity="0.75">
+                        <line x1="-12" y1="6" x2="-9" y2="6" />
+                        <line x1="9" y1="6" x2="12" y2="6" />
                     </g>
                 ) : null}
-                {status === 'crown' || status === 'bridge' ? (
-                    <path d="M6 10 H18" stroke={style.color} strokeWidth="1.2" strokeLinecap="round" />
+                {status === 'missing' ? (
+                    <g stroke={st.color} strokeWidth="1.4" strokeLinecap="round" opacity="0.9">
+                        <line x1="-6" y1="3" x2="6" y2="14" />
+                        <line x1="6" y1="3" x2="-6" y2="14" />
+                    </g>
                 ) : null}
-            </svg>
-            <span className="dc-num">{def.n}</span>
-        </button>
+            </g>
+            <text
+                x="0"
+                y={upper ? 26 : -24}
+                textAnchor="middle"
+                fontSize="7.6"
+                fill={status === 'sound' ? '#8c9aa4' : st.color}
+                fontWeight={active ? 700 : 500}
+            >
+                {def.n}
+            </text>
+        </g>
     );
 }
 
@@ -84,29 +145,29 @@ export function ToothChart({
     selected?: number | null;
     onPick: (n: number) => void;
 }) {
-    const row = (teeth: ToothDef[]) => (
-        <div className={'dc-arch dc-arch-' + teeth[0].arch}>
+    const arch = (teeth: ToothDef[], upper: boolean) => (
+        <svg className="dc-svg" viewBox="0 0 480 130" preserveAspectRatio="xMidYMid meet" role="group" aria-label={upper ? 'الفك العلوي' : 'الفك السفلي'}>
             {teeth.map((t) => (
-                <Tooth
-                    key={t.n}
-                    def={t}
-                    status={statuses[t.n] || 'sound'}
-                    active={selected === t.n}
-                    onPick={onPick}
-                />
+                <Tooth key={t.n} def={t} status={statuses[t.n] || 'sound'} active={selected === t.n} onPick={onPick} />
             ))}
-        </div>
+        </svg>
     );
 
     return (
         <div className="dc-chart" dir="ltr">
             <div className="dc-half">
-                <div className="dc-side dc-side-r">يمين</div>
-                <div className="dc-side dc-side-l">شمال</div>
+                <span className="dc-side">يمين</span>
+                <span className="dc-mid">الفك العلوي</span>
+                <span className="dc-side">شمال</span>
             </div>
-            {row(UPPER)}
+            {arch(UPPER, true)}
             <div className="dc-midline" aria-hidden="true" />
-            {row(LOWER)}
+            {arch(LOWER, false)}
+            <div className="dc-half dc-half-b">
+                <span className="dc-side">يمين</span>
+                <span className="dc-mid">الفك السفلي</span>
+                <span className="dc-side">شمال</span>
+            </div>
         </div>
     );
 }

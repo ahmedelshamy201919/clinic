@@ -554,12 +554,26 @@ function PlanItemForm({ planId, patientId }: { planId: string; patientId: string
 
 /* ---------------------------------------------------------------- invoices */
 
-function Invoices({ patientId, invoices, pays }: { patientId: string; invoices: Invoice[]; pays: { id: string; amount: number; date: string }[] }) {
+function Invoices({
+    patientId,
+    invoices,
+    pays,
+}: {
+    patientId: string;
+    invoices: Invoice[];
+    pays: { id: string; amount: number; date: string; invoice_id?: string }[];
+}) {
     const s = useStore();
     const [open, setOpen] = React.useState(false);
     const [lines, setLines] = React.useState<InvoiceItem[]>([{ desc: 'كشف', qty: 1, price: 0 }]);
     const [payAmount, setPayAmount] = React.useState('');
     const [payMethod, setPayMethod] = React.useState('كاش');
+    const [payOn, setPayOn] = React.useState('بدون فاتورة');
+
+    const labelOf = (inv: Invoice, i: number) => i + 1 + ') ' + arDay(inv.date) + ' · ' + money(inv.total);
+    const paidOf = (id: string) => pays.filter((p) => p.invoice_id === id).reduce((a, p) => a + p.amount, 0);
+    const invOptions = ['بدون فاتورة'].concat(invoices.map(labelOf));
+    const linked = invoices.filter((inv, i) => labelOf(inv, i) === payOn)[0];
 
     const total = lines.reduce((a, l) => a + (Number(l.price) || 0) * (Number(l.qty) || 1), 0);
 
@@ -626,21 +640,38 @@ function Invoices({ patientId, invoices, pays }: { patientId: string; invoices: 
                 <Empty title="مفيش فواتير" hint="اعمل فاتورة بالبنود والتكلفة." />
             ) : (
                 <ul className="cl-list">
-                    {invoices.map((inv) => (
+                    {invoices.map((inv) => {
+                        const paid = paidOf(inv.id);
+                        const state =
+                            inv.status === 'paid' || (inv.total > 0 && paid >= inv.total)
+                                ? 'paid'
+                                : paid > 0
+                                  ? 'partial'
+                                  : inv.status === 'draft'
+                                    ? 'draft'
+                                    : 'unpaid';
+                        return (
                         <li key={inv.id} className="pf-invoice">
                             <div className="cl-row">
                                 <div className="cl-row-main">
                                     <div className="cl-row-title">{money(inv.total)}</div>
                                     <div className="cl-row-meta">
                                         {arDay(inv.date)} · {inv.items.length} بند
+                                        {paid > 0 && state !== 'paid' ? ' · اتدفع ' + money(paid) : ''}
                                     </div>
                                 </div>
-                                <Chip tone={inv.status === 'paid' ? 'teal' : 'red'}>
-                                    {inv.status === 'paid' ? 'مدفوعة' : inv.status === 'partial' ? 'جزئي' : 'غير مدفوعة'}
+                                <Chip tone={state === 'paid' ? 'teal' : state === 'partial' ? 'ink' : state === 'draft' ? 'muted' : 'red'}>
+                                    {state === 'paid'
+                                        ? 'مدفوعة'
+                                        : state === 'partial'
+                                          ? 'متبقي ' + money(Math.max(inv.total - paid, 0))
+                                          : state === 'draft'
+                                            ? 'مسودة'
+                                            : 'غير مدفوعة'}
                                 </Chip>
                             </div>
                             <div className="cl-appt-actions">
-                                {inv.status !== 'paid' ? (
+                                {state !== 'paid' ? (
                                     <button type="button" className="cl-opt cl-opt-sm" onClick={() => s.setInvoiceStatus(inv.id, 'paid')}>
                                         خلّيها مدفوعة
                                     </button>
@@ -650,7 +681,8 @@ function Invoices({ patientId, invoices, pays }: { patientId: string; invoices: 
                                 </button>
                             </div>
                         </li>
-                    ))}
+                        );
+                    })}
                 </ul>
             )}
 
@@ -666,13 +698,30 @@ function Invoices({ patientId, invoices, pays }: { patientId: string; invoices: 
                         <Chips options={['كاش', 'فيزا', 'انستاباي', 'تحويل']} value={payMethod} onChange={setPayMethod} />
                     </Field>
                 </div>
+                {invoices.length ? (
+                    <div className="cl-form-col">
+                        <span className="cl-form-label">الدفعة على فاتورة</span>
+                        <Chips options={invOptions} value={payOn} onChange={setPayOn} />
+                    </div>
+                ) : null}
                 <div className="cl-form-actions">
                     <Btn
                         tone="primary"
                         onClick={() => {
                             const value = Number(payAmount) || 0;
                             if (value <= 0) return;
-                            s.addPay({ patientId, date: todayISO(), amount: value, method: payMethod, note: '' });
+                            s.addPay({
+                                patientId,
+                                date: todayISO(),
+                                amount: value,
+                                method: payMethod,
+                                note: '',
+                                invoice_id: linked ? linked.id : '',
+                            });
+                            if (linked) {
+                                const paid = paidOf(linked.id) + value;
+                                s.setInvoiceStatus(linked.id, linked.total > 0 && paid >= linked.total ? 'paid' : 'partial');
+                            }
                             setPayAmount('');
                         }}
                     >
