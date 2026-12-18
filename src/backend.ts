@@ -38,6 +38,18 @@ export type Table =
 
 export type Row = Record<string, unknown>;
 
+/** Empty strings belong to text columns only; a date/id column must get null instead. */
+const DATEISH = /(_date|_at|birth_date|last_visit|invoice_id)$/;
+
+export function cleanRow(row: Row): Row {
+    const out: Row = {};
+    Object.keys(row).forEach((k) => {
+        const v = row[k];
+        out[k] = v === '' && DATEISH.test(k) ? null : v;
+    });
+    return out;
+}
+
 export type Snapshot = {
     patients: Patient[];
     visits: Visit[];
@@ -450,7 +462,7 @@ export class CloudBackend implements Backend {
         await this.call(table, {
             method: 'POST',
             headers: { Prefer: 'return=minimal' },
-            body: JSON.stringify(row),
+            body: JSON.stringify(cleanRow(row)),
         });
     }
 
@@ -458,7 +470,7 @@ export class CloudBackend implements Backend {
         await this.call(table + '?id=eq.' + encodeURIComponent(id), {
             method: 'PATCH',
             headers: { Prefer: 'return=minimal' },
-            body: JSON.stringify(patch),
+            body: JSON.stringify(cleanRow(patch)),
         });
     }
 
