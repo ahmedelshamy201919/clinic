@@ -1,0 +1,94 @@
+import React from 'react';
+import { CLOUD, CLINIC } from './config';
+import { signIn } from './auth';
+import type { Session } from './types';
+import { Btn, Field, TextInput, ToothMark } from './ui';
+
+export function Login({
+    onSignedIn,
+    onDevice,
+}: {
+    onSignedIn: (s: Session) => void;
+    onDevice: () => void;
+}) {
+    const [email, setEmail] = React.useState('');
+    const [password, setPassword] = React.useState('');
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!CLOUD.configured) return;
+        if (!email.trim() || !password) {
+            setError('اكتب الإيميل وكلمة السر.');
+            return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+            const session = await signIn(email, password);
+            onSignedIn(session);
+        } catch (err) {
+            setError((err as Error).message || 'الدخول فشل.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="cl-gate">
+            <div className="cl-gate-card">
+                <div className="cl-gate-mark">
+                    <ToothMark />
+                </div>
+                <div className="cl-gate-title">{CLINIC.name}</div>
+                <div className="cl-gate-sub">تطبيق المرضى والمواعيد والحسابات</div>
+
+                {CLOUD.configured ? (
+                    <form className="cl-gate-form" onSubmit={submit}>
+                        <Field label="الإيميل">
+                            <TextInput
+                                type="email"
+                                value={email}
+                                autoComplete="username"
+                                inputMode="email"
+                                dir="ltr"
+                                onChange={(e) => setEmail(e.target.value)}
+                            />
+                        </Field>
+                        <Field label="كلمة السر">
+                            <TextInput
+                                type="password"
+                                value={password}
+                                autoComplete="current-password"
+                                dir="ltr"
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+                        </Field>
+                        {error ? <div className="cl-err">{error}</div> : null}
+                        <Btn tone="primary" type="submit" disabled={busy}>
+                            {busy ? 'بيدخل…' : 'دخول'}
+                        </Btn>
+                        <div className="cl-gate-note">
+                            حسابات التطبيق بتتعمل من إعدادات السيرفر. لو مش معاك حساب، كلم د/ أحمد.
+                        </div>
+                    </form>
+                ) : (
+                    <div className="cl-gate-form">
+                        <div className="cl-gate-alert">
+                            السيرفر مش متوصل لسه، فمفيش حساب بيدخل. التطبيق مقفول على الدخول لحد ما قاعدة البيانات
+                            تتعمل.
+                        </div>
+                        <Btn tone="primary" onClick={onDevice}>
+                            افتح على الجهاز ده
+                        </Btn>
+                        <div className="cl-gate-note">
+                            في الوضع ده البيانات بتتحفظ في المتصفح على الجهاز ده بس، ومحدش تاني بيشوفها.
+                        </div>
+                    </div>
+                )}
+            </div>
+            <div className="cl-gate-foot">نسخة مستقلة · {CLINIC.name}</div>
+        </div>
+    );
+}
