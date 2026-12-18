@@ -73,6 +73,11 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                             </Btn>
                         </div>
                     </>
+                ) : s.mode === 'cloud' ? (
+                    <div className="cl-help">
+                        التطبيق مفتوح باللينك: أي حد معاه اللينك يقدر يفتح ويضيف. لو عايز يبقى عليه كود دخول، قوللي وأنا أفعّله
+                        من غير ما أعيد بناء التطبيق.
+                    </div>
                 ) : (
                     <div className="cl-help">
                         انت فاتح التطبيق على الجهاز ده من غير حساب، فمفيش حد تاني بيشوف البيانات دي ومفيش نسخة على سيرفر.

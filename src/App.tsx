@@ -1,10 +1,10 @@
 import React from 'react';
 import { CLOUD } from './config';
-import { CloudBackend, LocalBackend } from './backend';
+import { CloudBackend, LocalBackend, fetchAccessCode } from './backend';
 import { refresh, savedSession, signOut } from './auth';
 import { StoreProvider, useStore } from './store';
 import type { Session } from './types';
-import { Login } from './Login';
+import { Gate, Login } from './Login';
 import { ToothMark } from './ui';
 import { Dashboard } from './views/Dashboard';
 import { Patients } from './views/Patients';
@@ -13,6 +13,7 @@ import { Money } from './views/Money';
 import { Settings } from './views/Settings';
 
 const MODE_KEY = 'clinic.mode';
+const CODE_KEY = 'clinic.code.v1';
 
 export function navigate(path: string): void {
     window.location.hash = '#' + path;
@@ -37,6 +38,7 @@ export function useRoute(): string {
 
 function TopBar({ account, onSignOut }: { account: Session | null; onSignOut: () => void }) {
     const s = useStore();
+    const who = account ? account.name || account.email : s.mode === 'cloud' ? 'التطبيق المشترك' : 'وضع الجهاز';
     return (
         <div className="cl-top">
             <div className="cl-top-mark">
@@ -45,8 +47,8 @@ function TopBar({ account, onSignOut }: { account: Session | null; onSignOut: ()
             <div className="cl-top-text">
                 <div className="cl-top-name">{s.settings.clinicName}</div>
                 <div className="cl-top-sub">
-                    {account ? account.name || account.email : 'وضع الجهاز'}
-                    {s.role === 'secretary' ? ' · سكرتارية' : ''}
+                    {who}
+                    {account && s.role === 'secretary' ? ' · سكرتارية' : ''}
                 </div>
             </div>
             {account ? (
@@ -139,16 +141,17 @@ function Body({ account, onSignOut }: { account: Session | null; onSignOut: () =
             <Banner />
             {view}
             <div className="cl-foot">
-                {s.mode === 'local'
-                    ? 'نسخة مستقلة · البيانات على الجهاز ده'
-                    : 'نسخة مستقلة · متصلة بالسيرفر'}
+                {s.mode === 'local' ? 'نسخة مستقلة · البيانات على الجهاز ده' : 'نسخة مستقلة · متصلة بالسيرفر'}
             </div>
         </div>
     );
 }
 
 export function App() {
-    const [session, setSession] = React.useState<Session | null>(() => (CLOUD.configured ? savedSession() : null));
+    const openMode = CLOUD.configured && CLOUD.auth === 'open';
+    const accountsMode = CLOUD.configured && CLOUD.auth === 'accounts';
+
+    const [session, setSession] = React.useState<Session | null>(() => (accountsMode ? savedSession() : null));
     const [deviceMode, setDeviceMode] = React.useState<boolean>(() => {
         try {
             return localStorage.getItem(MODE_KEY) === 'device';
@@ -157,11 +160,37 @@ export function App() {
         }
     });
     const [checked, setChecked] = React.useState(false);
+    const [gate, setGate] = React.useState<'checking' | 'pass' | 'locked'>('checking');
+    const [requiredCode, setRequiredCode] = React.useState('');
 
-    // A stored session that just expired can be renewed once; if renewal fails
-    // the app falls back to the login screen instead of guessing.
+    // Open mode: ask the database whether an access code is set. Empty = open
+    // door. A code is remembered on this device once it is entered correctly.
     React.useEffect(() => {
-        if (!CLOUD.configured) {
+        if (!openMode) return;
+        let alive = true;
+        fetchAccessCode()
+            .then((code) => {
+                if (!alive) return;
+                setRequiredCode(code);
+                let saved = '';
+                try {
+                    saved = localStorage.getItem(CODE_KEY) || '';
+                } catch (e) {
+                    saved = '';
+                }
+                setGate(!code || saved === code ? 'pass' : 'locked');
+            })
+            .catch(() => {
+                if (alive) setGate('pass');
+            });
+        return () => {
+            alive = false;
+        };
+    }, [openMode]);
+
+    // Accounts mode: a stored session that just expired can be renewed once.
+    React.useEffect(() => {
+        if (!accountsMode) {
             setChecked(true);
             return;
         }
@@ -195,12 +224,13 @@ export function App() {
         return () => {
             alive = false;
         };
-    }, [session]);
+    }, [accountsMode, session]);
 
-    const backend = React.useMemo(
-        () => (session ? new CloudBackend(session.accessToken, session.role) : new LocalBackend()),
-        [session]
-    );
+    const backend = React.useMemo(() => {
+        if (openMode) return new CloudBackend(CLOUD.key, 'doctor');
+        if (session) return new CloudBackend(session.accessToken, session.role);
+        return new LocalBackend();
+    }, [openMode, session]);
 
     const doSignOut = () => {
         const current = session;
@@ -217,7 +247,31 @@ export function App() {
         setDeviceMode(true);
     };
 
-    if (CLOUD.configured) {
+    if (openMode) {
+        if (gate === 'checking') return <div className="cl-loading">لحظة…</div>;
+        if (gate === 'locked') {
+            return (
+                <Gate
+                    onPass={() => {
+                        try {
+                            localStorage.setItem(CODE_KEY, requiredCode);
+                        } catch (e) {
+                            /* ignore */
+                        }
+                        setGate('pass');
+                    }}
+                    check={(value) => value.trim() === requiredCode}
+                />
+            );
+        }
+        return (
+            <StoreProvider backend={backend} role="doctor">
+                <Body account={null} onSignOut={doSignOut} />
+            </StoreProvider>
+        );
+    }
+
+    if (accountsMode) {
         if (!checked) return <div className="cl-loading">لحظة…</div>;
         if (!session) return <Login onSignedIn={setSession} onDevice={openDevice} />;
     } else if (!deviceMode) {

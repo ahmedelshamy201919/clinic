@@ -9,6 +9,22 @@ export const DEFAULT_SETTINGS: ClinicSettings = {
 
 export type Snapshot = Backup;
 
+/** Reads the optional access code that can gate the open-link door. */
+export async function fetchAccessCode(): Promise<string> {
+    if (!CLOUD.configured) return '';
+    try {
+        const res = await fetch(CLOUD.url + '/rest/v1/clinic_settings?select=access_code&limit=1', {
+            headers: { apikey: CLOUD.key, Authorization: 'Bearer ' + CLOUD.key },
+        });
+        if (!res.ok) return '';
+        const rows = (await res.json()) as { access_code?: string }[];
+        const row = Array.isArray(rows) ? rows[0] : null;
+        return row && row.access_code ? String(row.access_code) : '';
+    } catch (e) {
+        return '';
+    }
+}
+
 export interface Backend {
     kind: 'local' | 'cloud';
     load(): Promise<Snapshot>;
@@ -61,6 +77,7 @@ export class LocalBackend implements Backend {
             appts: read<Appt[]>(KEY.appts, []),
             pays: read<Pay[]>(KEY.pays, []),
             settings: read<ClinicSettings>(KEY.settings, DEFAULT_SETTINGS),
+            accessCode: '',
         };
     }
 
@@ -310,6 +327,7 @@ export class CloudBackend implements Backend {
                       reminder: String(s.reminder || DEFAULT_SETTINGS.reminder),
                   }
                 : DEFAULT_SETTINGS,
+            accessCode: s && s.access_code ? String(s.access_code) : '',
         };
     }
 

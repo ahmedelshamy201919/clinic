@@ -92,3 +92,41 @@ export function Login({
         </div>
     );
 }
+
+/** Optional soft gate: shown only when an access code is set in the database. */
+export function Gate({ onPass, check }: { onPass: () => void; check: (value: string) => boolean }) {
+    const [value, setValue] = React.useState('');
+    const [error, setError] = React.useState('');
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (check(value)) {
+            onPass();
+        } else {
+            setError('الكود غلط. جرّب تاني.');
+        }
+    };
+
+    return (
+        <div className="cl-gate">
+            <div className="cl-gate-card">
+                <div className="cl-gate-mark">
+                    <ToothMark />
+                </div>
+                <div className="cl-gate-title">{CLINIC.name}</div>
+                <div className="cl-gate-sub">التطبيق محمي بكود دخول</div>
+                <form className="cl-gate-form" onSubmit={submit}>
+                    <Field label="كود الدخول">
+                        <TextInput value={value} inputMode="numeric" autoComplete="one-time-code" onChange={(e) => setValue(e.target.value)} />
+                    </Field>
+                    {error ? <div className="cl-err">{error}</div> : null}
+                    <Btn tone="primary" type="submit">
+                        دخول
+                    </Btn>
+                    <div className="cl-gate-note">لو مش معاك الكود، كلم د/ أحمد.</div>
+                </form>
+            </div>
+            <div className="cl-gate-foot">نسخة مستقلة · {CLINIC.name}</div>
+        </div>
+    );
+}

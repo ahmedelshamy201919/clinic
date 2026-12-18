@@ -53,6 +53,7 @@ export type Backup = {
     appts: Appt[];
     pays: Pay[];
     settings: ClinicSettings;
+    accessCode?: string;
 };
 
 export type Role = 'doctor' | 'secretary';
