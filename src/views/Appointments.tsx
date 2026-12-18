@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store';
 import { addDays, arDay, arTime, arWeekday, firstWords, todayISO, waLink } from '../lib';
-import { Btn, Chip, Empty, Field, PatientPicker, SectionHead, TextInput } from '../ui';
+import { Btn, Chip, Empty, Field, PatientLink, PatientPicker, SectionHead, TextInput } from '../ui';
 import { STATUS_LABEL, STATUS_TONE } from './status';
 import type { ApptStatus } from '../types';
 
@@ -66,7 +66,9 @@ export function Appointments() {
                                 <div className="cl-appt-top">
                                     <div className="cl-appt-time">{arTime(a.time)}</div>
                                     <div className="cl-appt-main">
-                                        <div className="cl-row-title">{p ? p.name : 'مريض محذوف'}</div>
+                                        <div className="cl-row-title">
+                                            {p ? <PatientLink id={p.id} name={p.name} /> : 'مريض محذوف'}
+                                        </div>
                                         <div className="cl-row-meta">
                                             {p && p.phone ? p.phone : 'بدون رقم'}
                                             {a.note ? ' · ' + a.note : ''}

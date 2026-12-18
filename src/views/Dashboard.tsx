@@ -1,6 +1,6 @@
 import { useStore } from '../store';
 import { arFull, arTime, money, monthKey, num, todayISO } from '../lib';
-import { Chip, Empty, SectionHead, Stat } from '../ui';
+import { Chip, Empty, PatientLink, SectionHead, Stat } from '../ui';
 import { STATUS_LABEL, STATUS_TONE } from './status';
 
 export function Dashboard() {
@@ -82,7 +82,9 @@ export function Dashboard() {
                             return (
                                 <li key={a.id} className="cl-row">
                                     <div className="cl-row-main">
-                                        <div className="cl-row-title">{p ? p.name : 'مريض محذوف'}</div>
+                                        <div className="cl-row-title">
+                                            {p ? <PatientLink id={p.id} name={p.name} /> : 'مريض محذوف'}
+                                        </div>
                                         <div className="cl-row-meta">
                                             {arTime(a.time)}
                                             {a.note ? ' · ' + a.note : ''}
@@ -105,7 +107,9 @@ export function Dashboard() {
                         {followUps.map((x) => (
                             <li key={x.patient.id} className="cl-row">
                                 <div className="cl-row-main">
-                                    <div className="cl-row-title">{x.patient.name}</div>
+                                    <div className="cl-row-title">
+                                        <PatientLink id={x.patient.id} name={x.patient.name} />
+                                    </div>
                                     <div className="cl-row-meta">{x.patient.phone || 'بدون رقم'}</div>
                                 </div>
                                 <div className="cl-row-value">{money(x.balance)}</div>

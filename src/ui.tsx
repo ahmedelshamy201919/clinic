@@ -157,3 +157,13 @@ export function ToothMark() {
         </svg>
     );
 }
+
+/** The patient's name as a link that opens their file from any screen. */
+export function PatientLink({ id, name, className }: { id?: string; name: string; className?: string }) {
+    if (!id) return <span className={className}>{name}</span>;
+    return (
+        <a className={'cl-plink' + (className ? ' ' + className : '')} href={'#/patient/' + id}>
+            {name}
+        </a>
+    );
+}

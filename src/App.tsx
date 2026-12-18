@@ -10,6 +10,7 @@ import { Patients } from './views/Patients';
 import { Appointments } from './views/Appointments';
 import { Money } from './views/Money';
 import { Settings } from './views/Settings';
+import { PatientFile } from './views/PatientFile';
 
 const MODE_KEY = 'clinic.mode';
 const CODE_KEY = 'clinic.code.v1';
@@ -105,6 +106,25 @@ function Banner() {
     return null;
 }
 
+function PatientRoute({ id }: { id: string }) {
+    const s = useStore();
+    const patient = s.patientById(decodeURIComponent(id));
+    if (!patient) {
+        return (
+            <div className="cl-view">
+                <div className="cl-empty">
+                    <div className="cl-empty-title">مفيش مريض بالرقم ده</div>
+                    <div className="cl-empty-hint">يمكن الملف اتمسح.</div>
+                    <a className="cl-btn cl-btn-plain" href="#/patients">
+                        كل المرضى
+                    </a>
+                </div>
+            </div>
+        );
+    }
+    return <PatientFile patient={patient} onBack={() => navigate('/patients')} />;
+}
+
 function Body({ account, onSignOut }: { account: Session | null; onSignOut: () => void }) {
     const s = useStore();
     const route = useRoute();
@@ -114,7 +134,8 @@ function Body({ account, onSignOut }: { account: Session | null; onSignOut: () =
     }
 
     let view: React.ReactNode;
-    if (route === '/patients') view = <Patients />;
+    if (route.indexOf('/patient/') === 0) view = <PatientRoute id={route.slice('/patient/'.length)} />;
+    else if (route === '/patients') view = <Patients />;
     else if (route === '/appointments') view = <Appointments />;
     else if (route === '/money') view = <Money />;
     else if (route === '/settings') view = <Settings account={account} onSignOut={onSignOut} />;

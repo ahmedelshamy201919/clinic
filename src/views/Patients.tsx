@@ -2,7 +2,8 @@ import React from 'react';
 import { useStore } from '../store';
 import { arDay, money } from '../lib';
 import { Btn, Chip, Empty, SectionHead, TextInput } from '../ui';
-import { PatientFile, PatientForm } from './PatientFile';
+import { PatientForm } from './PatientFile';
+import { navigate } from '../App';
 import { STATUS_STYLE } from '../dental';
 
 export const METHODS = ['كاش', 'فيزا', 'انستاباي', 'تحويل'];
@@ -10,11 +11,7 @@ export const METHODS = ['كاش', 'فيزا', 'انستاباي', 'تحويل'];
 export function Patients() {
     const s = useStore();
     const [q, setQ] = React.useState('');
-    const [openId, setOpenId] = React.useState('');
     const [adding, setAdding] = React.useState(false);
-    const open = openId ? s.patientById(openId) : undefined;
-
-    if (open) return <PatientFile patient={open} onBack={() => setOpenId('')} />;
 
     const query = q.trim();
     const list = s.patients
@@ -36,7 +33,7 @@ export function Patients() {
                 <PatientForm
                     onDone={(id) => {
                         setAdding(false);
-                        setOpenId(id);
+                        navigate('/patient/' + id);
                     }}
                 />
             ) : null}
@@ -64,7 +61,7 @@ export function Patients() {
                         const problems = Object.keys(latest).filter((k) => latest[Number(k)] !== 'sound').length;
                         return (
                             <li key={p.id}>
-                                <button type="button" className="cl-row cl-row-btn" onClick={() => setOpenId(p.id)}>
+                                <a className="cl-row cl-row-btn" href={'#/patient/' + p.id}>
                                     <div className="cl-row-main">
                                         <div className="cl-row-title">{p.name}</div>
                                         <div className="cl-row-meta">
@@ -78,7 +75,7 @@ export function Patients() {
                                     ) : (
                                         <Chip tone="teal">مظبوط</Chip>
                                     )}
-                                </button>
+                                </a>
                             </li>
                         );
                     })}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store';
 import { addMonths, arDay, arMonth, money, monthKey, num, todayISO } from '../lib';
-import { Btn, Chip, Empty, Field, PatientPicker, SectionHead, Stat, TextInput } from '../ui';
+import { Btn, Chip, Empty, Field, PatientLink, PatientPicker, SectionHead, Stat, TextInput } from '../ui';
 import { METHODS } from './Patients';
 
 export function Money() {
@@ -75,7 +75,9 @@ export function Money() {
                             return (
                                 <li key={p.id} className="cl-row">
                                     <div className="cl-row-main">
-                                        <div className="cl-row-title">{patient ? patient.name : 'مريض محذوف'}</div>
+                                        <div className="cl-row-title">
+                                            {patient ? <PatientLink id={patient.id} name={patient.name} /> : 'مريض محذوف'}
+                                        </div>
                                         <div className="cl-row-meta">
                                             {arDay(p.date)} · {p.method}
                                             {p.note ? ' · ' + p.note : ''}
@@ -98,7 +100,9 @@ export function Money() {
                         {balances.map((x) => (
                             <li key={x.patient.id} className="cl-row">
                                 <div className="cl-row-main">
-                                    <div className="cl-row-title">{x.patient.name}</div>
+                                    <div className="cl-row-title">
+                                        <PatientLink id={x.patient.id} name={x.patient.name} />
+                                    </div>
                                     <div className="cl-row-meta">{x.patient.phone || 'بدون رقم'}</div>
                                 </div>
                                 <Chip tone="red">{money(x.balance)}</Chip>
