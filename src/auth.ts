@@ -3,7 +3,7 @@ import type { Role, Session } from './types';
 
 const SESSION_KEY = 'clinic.session.v1';
 
-type AuthUser = { email?: string; user_metadata?: { name?: string; role?: string } };
+type AuthUser = { id?: string; email?: string; user_metadata?: { name?: string; role?: string } };
 type AuthResponse = {
     access_token?: string;
     refresh_token?: string;
@@ -21,6 +21,27 @@ type AuthResponse = {
 function roleOf(user: AuthUser | undefined): Role {
     const raw = user && user.user_metadata ? String(user.user_metadata.role || '') : '';
     return raw === 'doctor' ? 'doctor' : 'secretary';
+}
+
+/**
+ * The role that actually counts lives in the database (public.profiles), so a
+ * tampered client cannot promote itself.
+ */
+async function profileOf(token: string, id: string): Promise<{ role: Role; name: string }> {
+    try {
+        const res = await fetch(CLOUD.url + '/rest/v1/profiles?select=role,name&id=eq.' + encodeURIComponent(id), {
+            headers: { apikey: CLOUD.key, Authorization: 'Bearer ' + token },
+        });
+        if (!res.ok) return { role: 'secretary', name: '' };
+        const rows = (await res.json()) as { role?: string; name?: string }[];
+        const row = Array.isArray(rows) ? rows[0] : null;
+        return {
+            role: row && row.role === 'doctor' ? 'doctor' : 'secretary',
+            name: row && row.name ? String(row.name) : '',
+        };
+    } catch (e) {
+        return { role: 'secretary', name: '' };
+    }
 }
 
 function sessionFrom(body: AuthResponse): Session {
@@ -83,6 +104,11 @@ async function post(path: string, body: unknown): Promise<AuthResponse> {
 export async function signIn(email: string, password: string): Promise<Session> {
     const body = await post('token?grant_type=password', { email: email.trim(), password });
     const session = sessionFrom(body);
+    if (body.user && body.user.id) {
+        const profile = await profileOf(session.accessToken, String(body.user.id));
+        session.role = profile.role;
+        if (profile.name) session.name = profile.name;
+    }
     storeSession(session);
     return session;
 }
@@ -91,6 +117,11 @@ export async function refresh(session: Session): Promise<Session> {
     if (!session.refreshToken) throw new Error('الجلسة انتهت');
     const body = await post('token?grant_type=refresh_token', { refresh_token: session.refreshToken });
     const next = sessionFrom(body);
+    if (body.user && body.user.id) {
+        const profile = await profileOf(next.accessToken, String(body.user.id));
+        next.role = profile.role;
+        if (profile.name) next.name = profile.name;
+    }
     storeSession(next);
     return next;
 }

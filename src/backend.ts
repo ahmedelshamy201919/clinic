@@ -247,11 +247,10 @@ function payFrom(r: Row): Pay {
 export class CloudBackend implements Backend {
     kind = 'cloud' as const;
     private token: string;
-    private role: 'doctor' | 'secretary';
 
     constructor(token: string, role: 'doctor' | 'secretary') {
         this.token = token;
-        this.role = role;
+        void role;
     }
 
     private async call(path: string, init?: RequestInit): Promise<unknown> {
@@ -304,9 +303,9 @@ export class CloudBackend implements Backend {
     }
 
     async load(): Promise<Snapshot> {
-        // Money is doctor-only: a secretary account never asks the server for it,
-        // and the database refuses the read anyway.
-        const money = this.role === 'doctor';
+        // Both roles see the money screens; only settings are doctor-only, and the
+        // database is what enforces that.
+        const money = true;
         const [patients, visits, appts, pays, settings] = await Promise.all([
             this.rows('patients?select=*&order=name.asc'),
             this.rows('visits?select=*&order=date.desc'),

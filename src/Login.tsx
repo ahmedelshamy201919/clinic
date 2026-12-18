@@ -26,7 +26,8 @@ export function Login({
         setBusy(true);
         setError('');
         try {
-            const session = await signIn(email, password);
+            const raw = email.trim().toLowerCase();
+            const session = await signIn(raw.indexOf('@') >= 0 ? raw : raw + '@elshamy.clinic', password);
             onSignedIn(session);
         } catch (err) {
             setError((err as Error).message || 'الدخول فشل.');
@@ -46,9 +47,9 @@ export function Login({
 
                 {CLOUD.configured ? (
                     <form className="cl-gate-form" onSubmit={submit}>
-                        <Field label="الإيميل">
+                        <Field label="الإيميل أو اسم المستخدم">
                             <TextInput
-                                type="email"
+                                type="text"
                                 value={email}
                                 autoComplete="username"
                                 inputMode="email"
@@ -70,7 +71,7 @@ export function Login({
                             {busy ? 'بيدخل…' : 'دخول'}
                         </Btn>
                         <div className="cl-gate-note">
-                            حسابات التطبيق بتتعمل من إعدادات السيرفر. لو مش معاك حساب، كلم د/ أحمد.
+                            لو مش معاك حساب أو نسيت كلمة السر، كلم د/ أحمد.
                         </div>
                     </form>
                 ) : (

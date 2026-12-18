@@ -63,11 +63,11 @@ function TopBar({ account, onSignOut }: { account: Session | null; onSignOut: ()
 function Tabs({ role }: { role: 'doctor' | 'secretary' }) {
     const route = useRoute();
     const items = [
-        { path: '/', label: 'الرئيسية' },
-        { path: '/patients', label: 'المرضى' },
-        { path: '/appointments', label: 'المواعيد' },
-        { path: '/money', label: 'الحسابات', doctorOnly: true },
-        { path: '/settings', label: 'إعدادات' },
+        { path: '/', label: 'الرئيسية', doctorOnly: false },
+        { path: '/patients', label: 'المرضى', doctorOnly: false },
+        { path: '/appointments', label: 'المواعيد', doctorOnly: false },
+        { path: '/money', label: 'الحسابات', doctorOnly: false },
+        { path: '/settings', label: 'إعدادات', doctorOnly: false },
     ].filter((i) => !i.doctorOnly || role === 'doctor');
     return (
         <nav className="cl-tabs" aria-label="أقسام التطبيق">
@@ -119,18 +119,7 @@ function Body({ account, onSignOut }: { account: Session | null; onSignOut: () =
     let view: React.ReactNode;
     if (route === '/patients') view = <Patients />;
     else if (route === '/appointments') view = <Appointments />;
-    else if (route === '/money')
-        view =
-            s.role === 'doctor' ? (
-                <Money />
-            ) : (
-                <div className="cl-view">
-                    <div className="cl-empty">
-                        <div className="cl-empty-title">الشاشة دي للدكتور بس</div>
-                        <div className="cl-empty-hint">حساب السكرتارية بيشوف المرضى والمواعيد والزيارات.</div>
-                    </div>
-                </div>
-            );
+    else if (route === '/money') view = <Money />;
     else if (route === '/settings') view = <Settings account={account} onSignOut={onSignOut} />;
     else view = <Dashboard />;
 

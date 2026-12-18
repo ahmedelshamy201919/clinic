@@ -160,7 +160,6 @@ function PatientFile({ patient, onBack }: { patient: Patient; onBack: () => void
     const totalCharges = visits.reduce((a, v) => a + (Number(v.charge) || 0), 0);
     const totalPaid = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0);
     const reminder = 'أهلاً ' + firstWords(patient.name) + '، معاك ' + s.settings.clinicName + '. لو محتاج تحجز ميعاد كلمنا.';
-    const doctor = s.role === 'doctor';
 
     return (
         <div className="cl-view">
@@ -195,19 +194,17 @@ function PatientFile({ patient, onBack }: { patient: Patient; onBack: () => void
                     >
                         + زيارة
                     </Btn>
-                    {doctor ? (
-                        <Btn
-                            small
-                            tone="quiet"
-                            onClick={() => {
-                                setAddPay(!addPay);
-                                setAddVisit(false);
-                                setEditing(false);
-                            }}
-                        >
-                            + دفعة
-                        </Btn>
-                    ) : null}
+                    <Btn
+                        small
+                        tone="quiet"
+                        onClick={() => {
+                            setAddPay(!addPay);
+                            setAddVisit(false);
+                            setEditing(false);
+                        }}
+                    >
+                        + دفعة
+                    </Btn>
                     <Btn
                         small
                         tone="plain"
@@ -226,22 +223,20 @@ function PatientFile({ patient, onBack }: { patient: Patient; onBack: () => void
             {patient.alerts ? <div className="cl-alert">تنبيه: {patient.alerts}</div> : null}
             {patient.notes ? <div className="cl-note">{patient.notes}</div> : null}
 
-            {doctor ? (
-                <div className="cl-grid3">
-                    <div className="cl-stat">
-                        <div className="cl-stat-label">إجمالي</div>
-                        <div className="cl-stat-value">{money(totalCharges)}</div>
-                    </div>
-                    <div className="cl-stat">
-                        <div className="cl-stat-label">مدفوع</div>
-                        <div className="cl-stat-value">{money(totalPaid)}</div>
-                    </div>
-                    <div className="cl-stat">
-                        <div className="cl-stat-label">متبقي</div>
-                        <div className="cl-stat-value">{money(balance)}</div>
-                    </div>
+            <div className="cl-grid3">
+                <div className="cl-stat">
+                    <div className="cl-stat-label">إجمالي</div>
+                    <div className="cl-stat-value">{money(totalCharges)}</div>
                 </div>
-            ) : null}
+                <div className="cl-stat">
+                    <div className="cl-stat-label">مدفوع</div>
+                    <div className="cl-stat-value">{money(totalPaid)}</div>
+                </div>
+                <div className="cl-stat">
+                    <div className="cl-stat-label">متبقي</div>
+                    <div className="cl-stat-value">{money(balance)}</div>
+                </div>
+            </div>
 
             {addVisit ? <VisitForm patientId={patient.id} onDone={() => setAddVisit(false)} /> : null}
             {addPay ? <PayForm patientId={patient.id} onDone={() => setAddPay(false)} /> : null}
@@ -262,38 +257,35 @@ function PatientFile({ patient, onBack }: { patient: Patient; onBack: () => void
                                         {v.complaint ? ' · ' + v.complaint : ''}
                                     </div>
                                 </div>
-                                {doctor ? <div className="cl-row-value">{money(v.charge)}</div> : null}
+                                <div className="cl-row-value">{money(v.charge)}</div>
                             </li>
                         ))}
                     </ul>
                 )}
             </div>
 
-            {doctor ? (
-                <div>
-                    <SectionHead title={'الدفعات (' + pays.length + ')'} />
-                    {pays.length === 0 ? (
-                        <Empty title="مفيش دفعات" hint="اضغط + دفعة لتسجيل مبلغ اتدفع." />
-                    ) : (
-                        <ul className="cl-list">
-                            {pays.map((p) => (
-                                <li key={p.id} className="cl-row">
-                                    <div className="cl-row-main">
-                                        <div className="cl-row-title">{money(p.amount)}</div>
-                                        <div className="cl-row-meta">
-                                            {arDay(p.date)} · {p.method}
-                                            {p.note ? ' · ' + p.note : ''}
-                                        </div>
+            <div>
+                <SectionHead title={'الدفعات (' + pays.length + ')'} />
+                {pays.length === 0 ? (
+                    <Empty title="مفيش دفعات" hint="اضغط + دفعة لتسجيل مبلغ اتدفع." />
+                ) : (
+                    <ul className="cl-list">
+                        {pays.map((p) => (
+                            <li key={p.id} className="cl-row">
+                                <div className="cl-row-main">
+                                    <div className="cl-row-title">{money(p.amount)}</div>
+                                    <div className="cl-row-meta">
+                                        {arDay(p.date)} · {p.method}
+                                        {p.note ? ' · ' + p.note : ''}
                                     </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            ) : null}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
 
-            {doctor ? (
-                <div className="cl-danger-zone">
+            <div className="cl-danger-zone">
                     {confirmDelete ? (
                         <div className="cl-confirm">
                             <div>تحذف {patient.name} وكل زياراته ودفعاته؟</div>
@@ -318,8 +310,7 @@ function PatientFile({ patient, onBack }: { patient: Patient; onBack: () => void
                             حذف المريض
                         </Btn>
                     )}
-                </div>
-            ) : null}
+            </div>
         </div>
     );
 }
@@ -333,7 +324,6 @@ function VisitForm({ patientId, onDone }: { patientId: string; onDone: () => voi
     const [charge, setCharge] = React.useState('');
     const [paid, setPaid] = React.useState('');
     const [note, setNote] = React.useState('');
-    const doctor = s.role === 'doctor';
     const save = () => {
         s.addVisit({
             patientId,
@@ -364,16 +354,14 @@ function VisitForm({ patientId, onDone }: { patientId: string; onDone: () => voi
             <Field label="الأسنان" group hint={teeth.length ? 'مختار: ' + teeth.join('، ') : 'دوس على الضرس عشان تختاره'}>
                 <ToothChart value={teeth} onChange={setTeeth} />
             </Field>
-            {doctor ? (
-                <div className="cl-form-row">
-                    <Field label="التكلفة">
-                        <TextInput value={charge} onChange={(e) => setCharge(e.target.value)} inputMode="decimal" placeholder="0" />
-                    </Field>
-                    <Field label="مدفوع الآن">
-                        <TextInput value={paid} onChange={(e) => setPaid(e.target.value)} inputMode="decimal" placeholder="0" />
-                    </Field>
-                </div>
-            ) : null}
+            <div className="cl-form-row">
+                <Field label="التكلفة">
+                    <TextInput value={charge} onChange={(e) => setCharge(e.target.value)} inputMode="decimal" placeholder="0" />
+                </Field>
+                <Field label="مدفوع الآن">
+                    <TextInput value={paid} onChange={(e) => setPaid(e.target.value)} inputMode="decimal" placeholder="0" />
+                </Field>
+            </div>
             <Field label="ملاحظات">
                 <TextInput value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>

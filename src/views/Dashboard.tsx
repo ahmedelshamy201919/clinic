@@ -19,7 +19,6 @@ export function Dashboard() {
         .filter((x) => x.balance > 0)
         .sort((a, b) => b.balance - a.balance)
         .slice(0, 4);
-    const doctor = s.role === 'doctor';
 
     return (
         <div className="cl-view">
@@ -42,14 +41,12 @@ export function Dashboard() {
                     hint={todayAppts.length ? 'أول ميعاد ' + arTime(todayAppts[0].time) : 'مفيش مواعيد'}
                 />
                 <Stat label="عدد المرضى" value={num(s.patients.length)} />
-                {doctor ? <Stat label="إيراد الشهر" value={money(monthIncome)} /> : null}
-                {doctor ? (
-                    <Stat
-                        label="متأخرات"
-                        value={money(outstanding)}
-                        hint={outstanding > 0 ? 'عند مرضى لسه مدفعوش' : 'كله متحصل'}
-                    />
-                ) : null}
+                <Stat label="إيراد الشهر" value={money(monthIncome)} />
+                <Stat
+                    label="متأخرات"
+                    value={money(outstanding)}
+                    hint={outstanding > 0 ? 'عند مرضى لسه مدفعوش' : 'كله متحصل'}
+                />
             </div>
 
             <div className="cl-quick">
@@ -59,11 +56,9 @@ export function Dashboard() {
                 <a href="#/appointments" className="cl-btn cl-btn-plain">
                     + ميعاد
                 </a>
-                {doctor ? (
-                    <a href="#/money" className="cl-btn cl-btn-plain">
-                        + دفعة
-                    </a>
-                ) : null}
+                <a href="#/money" className="cl-btn cl-btn-plain">
+                    + دفعة
+                </a>
             </div>
 
             <div>
@@ -98,26 +93,24 @@ export function Dashboard() {
                 )}
             </div>
 
-            {doctor ? (
-                <div>
-                    <SectionHead title="محتاجين متابعة" />
-                    {followUps.length === 0 ? (
-                        <Empty title="مفيش متأخرات" hint="كل المرضى حسابهم مقفول." />
-                    ) : (
-                        <ul className="cl-list">
-                            {followUps.map((x) => (
-                                <li key={x.patient.id} className="cl-row">
-                                    <div className="cl-row-main">
-                                        <div className="cl-row-title">{x.patient.name}</div>
-                                        <div className="cl-row-meta">{x.patient.phone || 'بدون رقم'}</div>
-                                    </div>
-                                    <div className="cl-row-value">{money(x.balance)}</div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            ) : null}
+            <div>
+                <SectionHead title="محتاجين متابعة" />
+                {followUps.length === 0 ? (
+                    <Empty title="مفيش متأخرات" hint="كل المرضى حسابهم مقفول." />
+                ) : (
+                    <ul className="cl-list">
+                        {followUps.map((x) => (
+                            <li key={x.patient.id} className="cl-row">
+                                <div className="cl-row-main">
+                                    <div className="cl-row-title">{x.patient.name}</div>
+                                    <div className="cl-row-meta">{x.patient.phone || 'بدون رقم'}</div>
+                                </div>
+                                <div className="cl-row-value">{money(x.balance)}</div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
         </div>
     );
 }
