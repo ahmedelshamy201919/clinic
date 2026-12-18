@@ -64,6 +64,12 @@ export function Audit() {
     const [action, setAction] = React.useState('');
     const [q, setQ] = React.useState('');
     const [open, setOpen] = React.useState<number | null>(null);
+    // pull the server's log once when the screen opens, so it is never stale
+    const loadAudit = s.refreshAudit;
+    React.useEffect(() => {
+        loadAudit();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const query = q.trim();
     const rows = s.audit

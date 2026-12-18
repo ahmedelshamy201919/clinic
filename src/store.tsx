@@ -557,8 +557,8 @@ export function StoreProvider({
         deleteCash: (id) => drop('cash_moves', id, 'cash'),
         refreshAudit: () => {
             backend
-                .load()
-                .then((snapshot) => setData((d) => ({ ...d, audit: snapshot.audit })))
+                .loadAudit()
+                .then((rows) => setData((d) => ({ ...d, audit: rows })))
                 .catch(() => undefined);
         },
     };

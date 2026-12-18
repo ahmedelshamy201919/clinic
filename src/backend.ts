@@ -87,6 +87,7 @@ export type Snapshot = {
 export interface Backend {
     kind: 'local' | 'cloud';
     load(): Promise<Snapshot>;
+    loadAudit(): Promise<AuditEntry[]>;
     savePatient(p: Patient): Promise<void>;
     deletePatient(id: string): Promise<void>;
     insert(table: Table, row: Row): Promise<void>;
@@ -311,6 +312,10 @@ export class LocalBackend implements Backend {
         };
     }
 
+    async loadAudit(): Promise<AuditEntry[]> {
+        return [];
+    }
+
     async savePatient(p: Patient): Promise<void> {
         const rows = read<Row[]>(KEY.patients, []);
         const row = patientRow(p);
@@ -518,6 +523,11 @@ export class CloudBackend implements Backend {
                 : DEFAULT_SETTINGS,
             accessCode: s && s.access_code ? String(s.access_code) : '',
         };
+    }
+
+    async loadAudit(): Promise<AuditEntry[]> {
+        const rows = await this.rowsSafe('audit_log?select=*&order=ts.desc&limit=400');
+        return (rows as unknown as AuditEntry[]).map((a) => ({ ...a, id: Number(a.id) || 0 }));
     }
 
     async savePatient(p: Patient): Promise<void> {

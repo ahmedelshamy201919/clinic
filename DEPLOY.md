@@ -1,5 +1,13 @@
 # Clinic app — deploy state (18 Dec 2026)
 
+## Stage 1 (18 Dec 2026, evening)
+- New tables applied to the live project: `procedures`, `inv_items`, `inv_moves`, `proc_materials`,
+  `cash_moves`, `audit_log` (docs/schema-stage1.sql). Purely additive; no existing row was touched.
+- Audit is written by a DB trigger (`audit_row`) on every data table, with before/after JSON and the
+  actor's email from `profiles`; the app only has SELECT on `audit_log`.
+- Stock is the sum of `inv_moves`; a visit or a finished plan step inserts a negative `use` move
+  through `proc_materials`.
+
 Live: https://ahmedelshamy201919.github.io/clinic/
 Repo: https://github.com/ahmedelshamy201919/clinic (public)
 

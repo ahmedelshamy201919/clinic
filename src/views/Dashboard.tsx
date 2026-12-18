@@ -14,6 +14,10 @@ export function Dashboard() {
         .filter((p) => monthKey(p.date) === month)
         .reduce((a, p) => a + (Number(p.amount) || 0), 0);
     const outstanding = s.patients.reduce((a, p) => a + Math.max(0, s.balanceOf(p.id)), 0);
+    const low = s.lowStock();
+    const cashBalance =
+        s.pays.reduce((a, p) => a + (Number(p.amount) || 0), 0) +
+        s.cash.reduce((a, c) => a + (c.kind === 'in' ? Number(c.amount) || 0 : -(Number(c.amount) || 0)), 0);
     const followUps = s.patients
         .map((p) => ({ patient: p, balance: s.balanceOf(p.id) }))
         .filter((x) => x.balance > 0)
@@ -50,6 +54,12 @@ export function Dashboard() {
                     value={money(outstanding)}
                     hint={outstanding > 0 ? 'عند مرضى لسه مدفعوش' : 'كله متحصل'}
                 />
+                <Stat label="رصيد الخزينة" value={money(cashBalance)} />
+                <Stat
+                    label="نواقص المخزون"
+                    value={num(low.length)}
+                    hint={low.length ? low[0].item.name : 'المخزن تمام'}
+                />
             </div>
 
             <div className="cl-quick">
@@ -61,6 +71,9 @@ export function Dashboard() {
                 </a>
                 <a href="#/money" className="cl-btn cl-btn-plain">
                     + دفعة
+                </a>
+                <a href="#/treasury" className="cl-btn cl-btn-plain">
+                    + مصروف
                 </a>
             </div>
 
