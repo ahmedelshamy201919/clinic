@@ -7,11 +7,13 @@ Repo: https://github.com/ahmedelshamy201919/clinic (public)
 - Database: Supabase project `el-shamy-clinic`, ref `cjzvofqlxvqdmjiaxnpx`, region Central EU (Frankfurt),
   free tier, owned by the account signed in with GitHub `ahmedelshamy201919`.
   URL `https://cjzvofqlxvqdmjiaxnpx.supabase.co`, publishable key in the build env (public by design).
-- Access: open link. Tables have RLS on with permissive policies for `anon`, so anyone with the URL can
-  read and write. `profiles` is unreachable with the public key (401).
-- Optional access code: `update public.clinic_settings set access_code = '...' where id = 'main';`
-  Empty = open door. Soft gate only; real restriction is `VITE_AUTH=accounts` (code path kept in src/auth.ts,
-  schema in docs/schema.sql).
+- Access: three accounts (accounts mode, built with `VITE_AUTH=accounts`). Anonymous callers are denied
+  on every table (401, grants revoked). Roles live in `public.profiles.role` and are enforced by RLS:
+  `doctor` has everything; `secretary` has everything on patients/visits/appts/pays and read-only
+  `clinic_settings` (insert/update/delete refused for them at the database, verified).
+- Logins: `ahmedelshamy201919@gmail.com` (doctor), `reception1`, `reception2` (secretaries, resolved to
+  `<name>@elshamy.clinic`). Passwords are in the owner's vault only.
+- Accounts applied schema: docs/schema-accounts.sql. The earlier open-link schema is docs/schema-open.sql.
 - Schema actually applied: docs/schema-open.sql (matches what is live).
 - No patient data in the repo, and the site is `noindex`.
 - Supabase free projects pause after a long idle period; if the app shows a load error, check the project

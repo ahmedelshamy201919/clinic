@@ -22,7 +22,10 @@ export function Dashboard() {
 
     return (
         <div className="cl-view">
-            <div className="cl-hello">أهلاً يا دكتور، النهارده {arFull(today)}</div>
+            <div className="cl-hello">
+                {s.role === 'doctor' ? 'أهلاً يا دكتور، النهارده ' : 'النهارده '}
+                {arFull(today)}
+            </div>
 
             {s.patients.length === 0 ? (
                 <div className="cl-welcome">

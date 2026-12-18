@@ -65,7 +65,7 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                         </div>
                         <div className="cl-kv">
                             <span>الصلاحية</span>
-                            <span>{account.role === 'doctor' ? 'دكتور (كل حاجة)' : 'سكرتارية (مرضى ومواعيد)'}</span>
+                            <span>{account.role === 'doctor' ? 'دكتور (كل حاجة)' : 'سكرتارية (كل حاجة ما عدا الإعدادات)'}</span>
                         </div>
                         <div className="cl-form-actions">
                             <Btn tone="plain" onClick={onSignOut}>
