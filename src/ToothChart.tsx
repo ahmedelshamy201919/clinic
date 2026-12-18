@@ -1,5 +1,16 @@
+import React from 'react';
 import { LOWER, STATUS_STYLE, TOOTH_NAME, UPPER, type ToothDef } from './dental';
 import type { ToothStatus } from './types';
+
+/** "MOD" / "M D O" / "mo" all mean the same set of surfaces. */
+export function surfaceSet(raw?: string): Set<string> {
+    const out = new Set<string>();
+    (raw || '')
+        .toUpperCase()
+        .split(/[^MDBLO]+/)
+        .forEach((token) => token.split('').forEach((c) => out.add(c)));
+    return out;
+}
 
 /*
  * Odontogram: each tooth is drawn with its crown at the occlusal edge and its
@@ -33,15 +44,19 @@ const ROOTS: Record<ToothDef['kind'], [string, number][]> = {
 function Tooth({
     def,
     status,
+    surfaces,
     active,
     onPick,
 }: {
     def: ToothDef;
     status: ToothStatus;
+    surfaces?: string;
     active: boolean;
     onPick: (n: number) => void;
 }) {
     const st = STATUS_STYLE[status];
+    const clipId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const marked = surfaceSet(surfaces);
     const upper = def.arch === 'upper';
     const off = def.slot - 7.5;
     const cell = 30;
@@ -83,6 +98,11 @@ function Tooth({
                         <line x1="-4" y1="28" x2="4" y2="28" strokeWidth="1.6" />
                     </g>
                 ) : null}
+                <defs>
+                    <clipPath id={'c' + clipId}>
+                        <path d={CROWN[def.kind]} />
+                    </clipPath>
+                </defs>
                 <path
                     d={CROWN[def.kind]}
                     fill={status === 'missing' ? '#f4f6f7' : crownFill}
@@ -91,6 +111,30 @@ function Tooth({
                     strokeLinejoin="round"
                     strokeDasharray={status === 'missing' ? '2.5 2.5' : undefined}
                 />
+                {status !== 'missing' ? (
+                    <g clipPath={'url(#c' + clipId + ')'}>
+                        {[
+                            { k: 'B', x: -4.6, y: -8, w: 9.2, h: 11 },
+                            { k: 'L', x: -4.6, y: 12, w: 9.2, h: 9 },
+                            { k: 'M', x: -13, y: 3, w: 8.4, h: 9 },
+                            { k: 'D', x: 4.6, y: 3, w: 8.4, h: 9 },
+                            { k: 'O', x: -4.6, y: 3, w: 9.2, h: 9 },
+                        ].map((zone) => (
+                            <rect
+                                key={zone.k}
+                                x={zone.x}
+                                y={zone.y}
+                                width={zone.w}
+                                height={zone.h}
+                                fill={marked.has(zone.k) ? st.color : 'transparent'}
+                                fillOpacity={marked.has(zone.k) ? 0.5 : 0}
+                                stroke={marked.has(zone.k) ? st.color : '#b9c6cd'}
+                                strokeWidth={marked.has(zone.k) ? 0.9 : 0.4}
+                                strokeOpacity={marked.has(zone.k) ? 0.9 : 0.5}
+                            />
+                        ))}
+                    </g>
+                ) : null}
                 {status === 'caries' ? (
                     <g fill={st.color} opacity="0.85">
                         <circle cx="-2.5" cy="9" r="2.1" />
@@ -138,17 +182,26 @@ function Tooth({
 
 export function ToothChart({
     statuses,
+    surfaces,
     selected,
     onPick,
 }: {
     statuses: Record<number, ToothStatus>;
+    surfaces?: Record<number, string>;
     selected?: number | null;
     onPick: (n: number) => void;
 }) {
     const arch = (teeth: ToothDef[], upper: boolean) => (
         <svg className="dc-svg" viewBox="0 0 480 130" preserveAspectRatio="xMidYMid meet" role="group" aria-label={upper ? 'الفك العلوي' : 'الفك السفلي'}>
             {teeth.map((t) => (
-                <Tooth key={t.n} def={t} status={statuses[t.n] || 'sound'} active={selected === t.n} onPick={onPick} />
+                <Tooth
+                    key={t.n}
+                    def={t}
+                    status={statuses[t.n] || 'sound'}
+                    surfaces={surfaces ? surfaces[t.n] : undefined}
+                    active={selected === t.n}
+                    onPick={onPick}
+                />
             ))}
         </svg>
     );
@@ -156,32 +209,38 @@ export function ToothChart({
     return (
         <div className="dc-chart" dir="ltr">
             <div className="dc-half">
-                <span className="dc-side">يمين</span>
+                <span className="dc-side">يمين · 1</span>
                 <span className="dc-mid">الفك العلوي</span>
-                <span className="dc-side">شمال</span>
+                <span className="dc-side">2 · شمال</span>
             </div>
             {arch(UPPER, true)}
             <div className="dc-midline" aria-hidden="true" />
             {arch(LOWER, false)}
             <div className="dc-half dc-half-b">
-                <span className="dc-side">يمين</span>
+                <span className="dc-side">يمين · 4</span>
                 <span className="dc-mid">الفك السفلي</span>
-                <span className="dc-side">شمال</span>
+                <span className="dc-side">3 · شمال</span>
+            </div>
+            <div className="dc-surfaces-key" aria-hidden="true">
+                <span>M = ميزيال</span>
+                <span>D = ديستال</span>
+                <span>B = بوكال</span>
+                <span>L = لينجوال</span>
+                <span>O = أوكلوزال</span>
             </div>
         </div>
     );
 }
 
 export function ChartLegend({ counts }: { counts: Partial<Record<ToothStatus, number>> }) {
-    const keys = (Object.keys(STATUS_STYLE) as ToothStatus[]).filter((k) => (counts[k] || 0) > 0);
-    if (!keys.length) return null;
+    const keys = Object.keys(STATUS_STYLE) as ToothStatus[];
     return (
         <div className="dc-legend">
             {keys.map((k) => (
                 <span key={k} className="dc-legend-item">
                     <span className="dc-dot" style={{ background: STATUS_STYLE[k].wash, borderColor: STATUS_STYLE[k].color }} />
                     {STATUS_STYLE[k].label}
-                    <b>{counts[k]}</b>
+                    <b>{counts[k] || 0}</b>
                 </span>
             ))}
         </div>

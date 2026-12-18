@@ -176,7 +176,82 @@ export type Backup = {
     labs?: LabCase[];
     recalls?: Recall[];
     files?: Attachment[];
+    procedures?: Procedure[];
+    invItems?: InvItem[];
+    invMoves?: InvMove[];
+    procMaterials?: ProcMaterial[];
+    cash?: CashMove[];
     accessCode?: string;
+};
+
+
+/* ---- stage 1: inventory, treasury, procedures, audit ---- */
+
+export type Procedure = {
+    id: string;
+    name: string;
+    price: number;
+    category: string;
+    active: boolean;
+};
+
+export type InvItem = {
+    id: string;
+    name: string;
+    unit: string;
+    category: string;
+    cost: number;
+    min_qty: number;
+    note: string;
+    active: boolean;
+    created_at: string;
+};
+
+export type MoveKind = 'in' | 'out' | 'use' | 'adjust' | 'opening';
+
+export type InvMove = {
+    id: string;
+    item_id: string;
+    date: string;
+    qty: number;
+    kind: MoveKind;
+    ref_kind: string;
+    ref_id: string;
+    note: string;
+    created_at: string;
+    created_by: string;
+};
+
+export type ProcMaterial = {
+    id: string;
+    procedure_name: string;
+    item_id: string;
+    qty: number;
+    note: string;
+};
+
+export type CashMove = {
+    id: string;
+    date: string;
+    kind: 'in' | 'out';
+    amount: number;
+    method: string;
+    category: string;
+    note: string;
+    created_at: string;
+    created_by: string;
+};
+
+export type AuditEntry = {
+    id: number;
+    ts: string;
+    actor_id?: string | null;
+    actor_email: string;
+    action: 'insert' | 'update' | 'delete';
+    table_name: string;
+    row_id: string;
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
 };
 
 export type Role = 'doctor' | 'secretary';

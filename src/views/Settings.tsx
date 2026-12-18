@@ -31,6 +31,11 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
             labs: s.labs,
             recalls: s.recalls,
             files: s.files,
+            procedures: s.procedures,
+            invItems: s.invItems,
+            invMoves: s.invMoves,
+            procMaterials: s.procMaterials,
+            cash: s.cash,
         } as Backup,
         null,
         1
@@ -122,6 +127,15 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                 )}
             </div>
 
+            <SectionHead title="الإجراءات وأسعارها" />
+            <div className="cl-form">
+                <div className="cl-help">الأسعار بتظهر كاقتراح وقت تسجيل الزيارة، وتقدر تعدّلها في أي وقت.</div>
+                {s.procedures.map((p) => (
+                    <ProcRow key={p.id} id={p.id} name={p.name} category={p.category} price={p.price} disabled={!doctor} />
+                ))}
+                {doctor ? <NewProc /> : null}
+            </div>
+
             <div>
                 <SectionHead title="البيانات" />
                 <div className="cl-grid2">
@@ -208,6 +222,79 @@ export function Settings({ account, onSignOut }: { account: Session | null; onSi
                     )}
                 </div>
             ) : null}
+        </div>
+    );
+}
+
+function ProcRow({
+    id,
+    name,
+    category,
+    price,
+    disabled,
+}: {
+    id: string;
+    name: string;
+    category: string;
+    price: number;
+    disabled: boolean;
+}) {
+    const s = useStore();
+    const [value, setValue] = React.useState(String(price || ''));
+    return (
+        <div className="cl-row">
+            <div className="cl-row-main">
+                <div className="cl-row-title">{name}</div>
+                <div className="cl-row-meta">{category}</div>
+            </div>
+            <div className="inv-actions">
+                <TextInput
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    onBlur={() => s.saveProcedure({ id, name, category, price: Number(value) || 0, active: true })}
+                    inputMode="decimal"
+                    disabled={disabled}
+                    className="cl-price"
+                />
+            </div>
+        </div>
+    );
+}
+
+function NewProc() {
+    const s = useStore();
+    const [name, setName] = React.useState('');
+    const [price, setPrice] = React.useState('');
+    const [category, setCategory] = React.useState('علاج');
+    return (
+        <div className="cl-form-row">
+            <Field label="إجراء جديد">
+                <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: فينير" />
+            </Field>
+            <Field label="السعر">
+                <TextInput value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="0" />
+            </Field>
+            <Field label="النوع">
+                <select className="cl-input" value={category} onChange={(e) => setCategory(e.target.value)}>
+                    {['تشخيص', 'علاج', 'جراحة', 'تركيبات', 'تجميل', 'وقاية', 'متابعة', 'عام'].map((c) => (
+                        <option key={c}>{c}</option>
+                    ))}
+                </select>
+            </Field>
+            <div className="cl-form-actions">
+                <Btn
+                    tone="primary"
+                    small
+                    onClick={() => {
+                        if (!name.trim()) return;
+                        s.saveProcedure({ name: name.trim(), price: Number(price) || 0, category, active: true });
+                        setName('');
+                        setPrice('');
+                    }}
+                >
+                    ضيف الإجراء
+                </Btn>
+            </div>
         </div>
     );
 }

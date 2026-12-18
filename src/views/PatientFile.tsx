@@ -278,9 +278,11 @@ function Chart({ patientId, findings }: { patientId: string; findings: { id: str
     const [note, setNote] = React.useState('');
 
     const latest: Record<number, ToothStatus> = {};
+    const latestSurf: Record<number, string> = {};
     const sorted = findings.slice().sort((a, b) => (a.recorded_at < b.recorded_at ? -1 : 1));
     sorted.forEach((f) => {
         latest[f.tooth] = f.status;
+        latestSurf[f.tooth] = f.surfaces || '';
     });
     const counts: Partial<Record<ToothStatus, number>> = {};
     Object.keys(latest).forEach((k) => {
@@ -310,7 +312,7 @@ function Chart({ patientId, findings }: { patientId: string; findings: { id: str
                     <div className="pf-card-title">خريطة الأسنان</div>
                     <span className="pf-card-hint">دوس على أي ضرس تسجّل حالته</span>
                 </div>
-                <ToothChart statuses={latest} selected={picked} onPick={setPicked} />
+                <ToothChart statuses={latest} surfaces={latestSurf} selected={picked} onPick={setPicked} />
                 <ChartLegend counts={counts} />
             </div>
 
@@ -1232,7 +1234,8 @@ function VisitForm({ patientId, onDone }: { patientId: string; onDone: () => voi
     const [date, setDate] = React.useState(todayISO());
     const [complaint, setComplaint] = React.useState('');
     const [teeth, setTeeth] = React.useState<number[]>([]);
-    const [procedure, setProcedure] = React.useState('كشف');
+    const catalog = s.procedures.length ? s.procedures.filter((p) => p.active !== false).map((p) => p.name) : PROCEDURES;
+    const [procedure, setProcedure] = React.useState(catalog[0] || 'كشف');
     const [charge, setCharge] = React.useState('');
     const [paid, setPaid] = React.useState('');
     const [note, setNote] = React.useState('');
@@ -1247,9 +1250,21 @@ function VisitForm({ patientId, onDone }: { patientId: string; onDone: () => voi
                     <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                 </Field>
                 <Field label="الإجراء" group>
-                    <Chips options={PROCEDURES} value={procedure} onChange={setProcedure} />
+                    <Chips options={catalog} value={procedure} onChange={setProcedure} />
                 </Field>
             </div>
+            {s.materialsFor(procedure).length ? (
+                <p className="cl-help">
+                    هيتخصم من المخزن:{' '}
+                    {s
+                        .materialsFor(procedure)
+                        .map((m) => {
+                            const item = s.invItems.filter((i) => i.id === m.item_id)[0];
+                            return (item ? item.name : 'صنف') + ' × ' + m.qty;
+                        })
+                        .join(' · ')}
+                </p>
+            ) : null}
             <Field label="الشكوى">
                 <TextInput value={complaint} onChange={(e) => setComplaint(e.target.value)} placeholder="مثال: ألم في الضرس" />
             </Field>

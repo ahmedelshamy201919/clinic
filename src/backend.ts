@@ -2,14 +2,20 @@ import { CLOUD } from './config';
 import type {
     Appt,
     Attachment,
+    AuditEntry,
     Backup,
+    CashMove,
     ClinicSettings,
     Invoice,
+    InvItem,
+    InvMove,
     LabCase,
     Patient,
     Pay,
     PlanItem,
     Prescription,
+    Procedure,
+    ProcMaterial,
     Recall,
     ToothFinding,
     TreatmentPlan,
@@ -34,7 +40,12 @@ export type Table =
     | 'prescriptions'
     | 'lab_cases'
     | 'recalls'
-    | 'attachments';
+    | 'attachments'
+    | 'procedures'
+    | 'inv_items'
+    | 'inv_moves'
+    | 'proc_materials'
+    | 'cash_moves';
 
 export type Row = Record<string, unknown>;
 
@@ -63,6 +74,12 @@ export type Snapshot = {
     labs: LabCase[];
     recalls: Recall[];
     files: Attachment[];
+    procedures: Procedure[];
+    invItems: InvItem[];
+    invMoves: InvMove[];
+    procMaterials: ProcMaterial[];
+    cash: CashMove[];
+    audit: AuditEntry[];
     settings: ClinicSettings;
     accessCode?: string;
 };
@@ -243,6 +260,11 @@ const KEY: Record<Table, string> = {
     lab_cases: 'clinic.labs.v1',
     recalls: 'clinic.recalls.v1',
     attachments: 'clinic.files.v1',
+    procedures: 'clinic.procedures.v1',
+    inv_items: 'clinic.inv.items.v1',
+    inv_moves: 'clinic.inv.moves.v1',
+    proc_materials: 'clinic.proc.materials.v1',
+    cash_moves: 'clinic.cash.v1',
 };
 const SETTINGS_KEY = 'clinic.settings.v2';
 
@@ -278,6 +300,12 @@ export class LocalBackend implements Backend {
             labs: read<LabCase[]>(KEY.lab_cases, []),
             recalls: read<Recall[]>(KEY.recalls, []),
             files: read<Attachment[]>(KEY.attachments, []),
+            procedures: read<Procedure[]>(KEY.procedures, []),
+            invItems: read<InvItem[]>(KEY.inv_items, []),
+            invMoves: read<InvMove[]>(KEY.inv_moves, []),
+            procMaterials: read<ProcMaterial[]>(KEY.proc_materials, []),
+            cash: read<CashMove[]>(KEY.cash_moves, []),
+            audit: [],
             settings: read<ClinicSettings>(SETTINGS_KEY, DEFAULT_SETTINGS),
             accessCode: '',
         };
@@ -328,6 +356,11 @@ export class LocalBackend implements Backend {
         write(KEY.lab_cases, b.labs || []);
         write(KEY.recalls, b.recalls || []);
         write(KEY.attachments, b.files || []);
+        write(KEY.procedures, b.procedures || []);
+        write(KEY.inv_items, b.invItems || []);
+        write(KEY.inv_moves, b.invMoves || []);
+        write(KEY.proc_materials, b.procMaterials || []);
+        write(KEY.cash_moves, b.cash || []);
         write(SETTINGS_KEY, b.settings || DEFAULT_SETTINGS);
     }
 
@@ -411,8 +444,27 @@ export class CloudBackend implements Backend {
     }
 
     async load(): Promise<Snapshot> {
-        const [patients, visits, appts, pays, findings, plans, items, invoices, prescriptions, labs, recalls, files, settings] =
-            await Promise.all([
+        const [
+            patients,
+            visits,
+            appts,
+            pays,
+            findings,
+            plans,
+            items,
+            invoices,
+            prescriptions,
+            labs,
+            recalls,
+            files,
+            procedures,
+            invItems,
+            invMoves,
+            procMaterials,
+            cash,
+            audit,
+            settings,
+        ] = await Promise.all([
                 this.rows('patients?select=*&order=name.asc'),
                 this.rows('visits?select=*&order=date.desc'),
                 this.rows('appts?select=*&order=date.asc'),
@@ -425,6 +477,12 @@ export class CloudBackend implements Backend {
                 this.rowsSafe('lab_cases?select=*&order=due_date.asc'),
                 this.rowsSafe('recalls?select=*&order=due_date.asc'),
                 this.rowsSafe('attachments?select=*&order=created_at.desc'),
+                this.rowsSafe('procedures?select=*&order=name.asc'),
+                this.rowsSafe('inv_items?select=*&order=name.asc'),
+                this.rowsSafe('inv_moves?select=*&order=date.desc&limit=3000'),
+                this.rowsSafe('proc_materials?select=*'),
+                this.rowsSafe('cash_moves?select=*&order=date.desc&limit=3000'),
+                this.rowsSafe('audit_log?select=*&order=ts.desc&limit=400'),
                 this.rowsSafe('clinic_settings?select=*&limit=1'),
             ]);
         const s = settings[0];
@@ -441,6 +499,16 @@ export class CloudBackend implements Backend {
             labs: (labs as unknown as LabCase[]).map((l) => ({ ...l, cost: Number(l.cost) || 0 })),
             recalls: recalls as unknown as Recall[],
             files: files as unknown as Attachment[],
+            procedures: (procedures as unknown as Procedure[]).map((p) => ({ ...p, price: Number(p.price) || 0 })),
+            invItems: (invItems as unknown as InvItem[]).map((i) => ({
+                ...i,
+                cost: Number(i.cost) || 0,
+                min_qty: Number(i.min_qty) || 0,
+            })),
+            invMoves: (invMoves as unknown as InvMove[]).map((m) => ({ ...m, qty: Number(m.qty) || 0 })),
+            procMaterials: (procMaterials as unknown as ProcMaterial[]).map((m) => ({ ...m, qty: Number(m.qty) || 0 })),
+            cash: (cash as unknown as CashMove[]).map((c) => ({ ...c, amount: Number(c.amount) || 0 })),
+            audit: (audit as unknown as AuditEntry[]).map((a) => ({ ...a, id: Number(a.id) || 0 })),
             settings: s
                 ? {
                       clinicName: String(s.clinic_name || DEFAULT_SETTINGS.clinicName),
@@ -550,6 +618,11 @@ export class CloudBackend implements Backend {
     /** Full restore from a backup: replaces every table, parents before children. */
     async replaceAll(b: Backup): Promise<void> {
         const children: Table[] = [
+            'proc_materials',
+            'inv_moves',
+            'cash_moves',
+            'inv_items',
+            'procedures',
             'plan_items',
             'treatment_plans',
             'tooth_findings',
@@ -586,6 +659,11 @@ export class CloudBackend implements Backend {
         await push('lab_cases', (b.labs || []) as unknown as Row[]);
         await push('recalls', (b.recalls || []) as unknown as Row[]);
         await push('attachments', (b.files || []) as unknown as Row[]);
+        await push('procedures', (b.procedures || []) as unknown as Row[]);
+        await push('inv_items', (b.invItems || []) as unknown as Row[]);
+        await push('inv_moves', (b.invMoves || []) as unknown as Row[]);
+        await push('proc_materials', (b.procMaterials || []) as unknown as Row[]);
+        await push('cash_moves', (b.cash || []) as unknown as Row[]);
         if (b.settings) await this.saveSettings(b.settings);
     }
 }

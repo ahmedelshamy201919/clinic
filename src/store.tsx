@@ -6,13 +6,18 @@ import type {
     ApptStatus,
     Attachment,
     Backup,
+    CashMove,
     ClinicSettings,
     Invoice,
+    InvItem,
+    InvMove,
     LabCase,
     Patient,
     Pay,
     PlanItem,
     Prescription,
+    Procedure,
+    ProcMaterial,
     Recall,
     Role,
     ToothFinding,
@@ -67,6 +72,22 @@ type StoreValue = Snapshot & {
     upload: (patientId: string, file: File, kind: Attachment['kind'], note: string) => Promise<void>;
     openFile: (path: string) => Promise<string>;
     planTotals: (patientId: string) => { planned: number; done: number };
+    // stage 1: inventory, treasury, procedures, audit
+    stockOf: (itemId: string) => number;
+    invValue: () => number;
+    lowStock: () => { item: InvItem; stock: number }[];
+    materialsFor: (procedure: string) => ProcMaterial[];
+    addInvItem: (i: Omit<InvItem, 'id' | 'created_at'>) => string;
+    patchInvItem: (id: string, patch: Partial<InvItem>) => void;
+    deleteInvItem: (id: string) => void;
+    addInvMove: (m: Omit<InvMove, 'id' | 'created_at' | 'created_by'>) => void;
+    saveProcMaterial: (procedure: string, itemId: string, qty: number) => void;
+    removeProcMaterial: (id: string) => void;
+    saveProcedure: (p: Omit<Procedure, 'id'> & { id?: string }) => void;
+    deleteProcedure: (id: string) => void;
+    addCash: (c: Omit<CashMove, 'id' | 'created_at' | 'created_by'>) => void;
+    deleteCash: (id: string) => void;
+    refreshAudit: () => void;
 };
 
 const StoreContext = React.createContext<StoreValue | null>(null);
@@ -90,6 +111,12 @@ const EMPTY: Snapshot = {
     labs: [],
     recalls: [],
     files: [],
+    procedures: [],
+    invItems: [],
+    invMoves: [],
+    procMaterials: [],
+    cash: [],
+    audit: [],
     settings: DEFAULT_SETTINGS,
 };
 
@@ -153,6 +180,40 @@ export function StoreProvider({
     const drop = (table: Table, id: string, list: keyof Snapshot) => {
         setData((d) => ({ ...d, [list]: (d[list] as unknown as Row[]).filter((r) => r.id !== id) }) as Snapshot);
         persist(() => backend.remove(table, id));
+    };
+
+    /** Stock is the sum of the movements, so a deduction is just a negative move. */
+    const stockOf = (itemId: string) =>
+        Math.round(
+            data.invMoves.filter((m) => m.item_id === itemId).reduce((a, m) => a + (Number(m.qty) || 0), 0) * 1000
+        ) / 1000;
+
+    /**
+     * Deducts what the procedure consumes. Called when a visit is saved and when
+     * a plan step is marked done. Guarded by ref_id so one visit never deducts twice.
+     */
+    const deductFor = (procedure: string, refKind: string, refId: string, date: string) => {
+        const name = (procedure || '').trim();
+        if (!name) return;
+        if (data.invMoves.some((m) => m.ref_id === refId)) return;
+        const mats = data.procMaterials.filter((m) => m.procedure_name === name && Number(m.qty) > 0);
+        if (!mats.length) return;
+        const rows: InvMove[] = mats.map((m) => ({
+            id: uid('mv-'),
+            item_id: m.item_id,
+            date,
+            qty: -Math.abs(Number(m.qty) || 0),
+            kind: 'use',
+            ref_kind: refKind,
+            ref_id: refId,
+            note: 'خصم تلقائي · ' + name,
+            created_at: new Date().toISOString(),
+            created_by: '',
+        }));
+        setData((d) => ({ ...d, invMoves: rows.concat(d.invMoves) }));
+        persist(async () => {
+            for (const r of rows) await backend.insert('inv_moves', { ...r });
+        });
     };
 
     const value: StoreValue = {
@@ -283,6 +344,7 @@ export function StoreProvider({
                     });
                 await backend.patch('patients', input.patientId, { last_visit: input.date });
             });
+            deductFor(visit.procedure || '', 'visit', visit.id, visit.date);
         },
         addAppt: (input) => {
             const appt: Appt = { ...input, id: uid('ap-'), status: 'booked' };
@@ -339,6 +401,10 @@ export function StoreProvider({
                 labs: [],
                 recalls: [],
                 files: [],
+                invItems: [],
+                invMoves: [],
+                procMaterials: [],
+                cash: [],
             }));
             persist(() => backend.clearAll());
         },
@@ -357,7 +423,13 @@ export function StoreProvider({
             const row: PlanItem = { ...i, id: uid('it-') };
             insert('plan_items', { ...row }, 'items');
         },
-        setItemStatus: (id, status) => patch('plan_items', id, { status }, 'items'),
+        setItemStatus: (id, status) => {
+            patch('plan_items', id, { status }, 'items');
+            if (status === 'done') {
+                const item = data.items.filter((i) => i.id === id)[0];
+                if (item) deductFor(item.procedure, 'plan_item', id, todayISO());
+            }
+        },
         deleteItem: (id: string) => drop('plan_items', id, 'items'),
         addInvoice: (i) => {
             const row: Invoice = { ...i, id: uid('in-') };
@@ -411,6 +483,83 @@ export function StoreProvider({
             setData((d) => ({ ...d, files: [row].concat(d.files) }));
         },
         openFile: (path: string) => backend.fileUrl(path),
+        stockOf,
+        invValue: () =>
+            Math.round(
+                data.invItems.reduce((a, i) => a + Math.max(0, stockOf(i.id)) * (Number(i.cost) || 0), 0) * 100
+            ) / 100,
+        lowStock: () =>
+            data.invItems
+                .filter((i) => i.active !== false)
+                .map((item) => ({ item, stock: stockOf(item.id) }))
+                .filter((x) => x.stock <= (Number(x.item.min_qty) || 0)),
+        materialsFor: (procedure: string) =>
+            data.procMaterials.filter((m) => m.procedure_name === (procedure || '').trim()),
+        addInvItem: (input) => {
+            const row: InvItem = {
+                ...input,
+                id: uid('iv-'),
+                cost: Number(input.cost) || 0,
+                min_qty: Number(input.min_qty) || 0,
+                created_at: new Date().toISOString(),
+            };
+            insert('inv_items', { ...row }, 'invItems');
+            return row.id;
+        },
+        patchInvItem: (id, changes) => patch('inv_items', id, { ...changes }, 'invItems'),
+        deleteInvItem: (id) => drop('inv_items', id, 'invItems'),
+        addInvMove: (input) => {
+            const row: InvMove = {
+                ...input,
+                qty: Number(input.qty) || 0,
+                id: uid('mv-'),
+                created_at: new Date().toISOString(),
+                created_by: '',
+            };
+            insert('inv_moves', { ...row }, 'invMoves');
+        },
+        saveProcMaterial: (procedure, itemId, qty) => {
+            const name = (procedure || '').trim();
+            if (!name || !itemId) return;
+            const existing = data.procMaterials.filter((m) => m.procedure_name === name && m.item_id === itemId)[0];
+            if (existing) {
+                patch('proc_materials', existing.id, { qty: Number(qty) || 0 }, 'procMaterials');
+                return;
+            }
+            const row: ProcMaterial = { id: uid('pm-'), procedure_name: name, item_id: itemId, qty: Number(qty) || 0, note: '' };
+            insert('proc_materials', { ...row }, 'procMaterials');
+        },
+        removeProcMaterial: (id) => drop('proc_materials', id, 'procMaterials'),
+        saveProcedure: (input) => {
+            const existing = input.id ? data.procedures.filter((p) => p.id === input.id)[0] : undefined;
+            const row: Procedure = {
+                id: input.id || uid('pr-'),
+                name: input.name,
+                price: Number(input.price) || 0,
+                category: input.category || 'عام',
+                active: input.active !== false,
+            };
+            if (existing) patch('procedures', row.id, { ...row }, 'procedures');
+            else insert('procedures', { ...row }, 'procedures');
+        },
+        deleteProcedure: (id) => drop('procedures', id, 'procedures'),
+        addCash: (input) => {
+            const row: CashMove = {
+                ...input,
+                amount: Number(input.amount) || 0,
+                id: uid('cm-'),
+                created_at: new Date().toISOString(),
+                created_by: '',
+            };
+            insert('cash_moves', { ...row }, 'cash');
+        },
+        deleteCash: (id) => drop('cash_moves', id, 'cash'),
+        refreshAudit: () => {
+            backend
+                .load()
+                .then((snapshot) => setData((d) => ({ ...d, audit: snapshot.audit })))
+                .catch(() => undefined);
+        },
     };
 
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

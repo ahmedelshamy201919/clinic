@@ -11,6 +11,10 @@ import { Appointments } from './views/Appointments';
 import { Money } from './views/Money';
 import { Settings } from './views/Settings';
 import { PatientFile } from './views/PatientFile';
+import { Inventory } from './views/Inventory';
+import { Treasury } from './views/Treasury';
+import { Reports } from './views/Reports';
+import { Audit } from './views/Audit';
 
 const MODE_KEY = 'clinic.mode';
 const CODE_KEY = 'clinic.code.v1';
@@ -60,17 +64,30 @@ function TopBar({ account, onSignOut }: { account: Session | null; onSignOut: ()
 
 function Tabs({ role }: { role: 'doctor' | 'secretary' }) {
     const route = useRoute();
-    const items = [
-        { path: '/', label: 'الرئيسية', doctorOnly: false },
-        { path: '/patients', label: 'المرضى', doctorOnly: false },
-        { path: '/appointments', label: 'المواعيد', doctorOnly: false },
-        { path: '/money', label: 'الحسابات', doctorOnly: false },
-        { path: '/settings', label: 'إعدادات', doctorOnly: false },
-    ].filter((i) => !i.doctorOnly || role === 'doctor');
+    const main = [
+        { path: '/', label: 'الرئيسية' },
+        { path: '/patients', label: 'المرضى' },
+        { path: '/appointments', label: 'المواعيد' },
+        { path: '/money', label: 'الحسابات' },
+        { path: '/inventory', label: 'المخزون' },
+    ];
+    const more = [
+        { path: '/treasury', label: 'الخزينة' },
+        { path: '/reports', label: 'التقارير' },
+        { path: '/audit', label: 'السجل' },
+        { path: '/settings', label: 'إعدادات' },
+    ];
+    void role;
     return (
         <nav className="cl-tabs" aria-label="أقسام التطبيق">
-            {items.map((i) => (
+            {main.map((i) => (
                 <a key={i.path} href={'#' + i.path} aria-current={route === i.path ? 'page' : undefined}>
+                    {i.label}
+                </a>
+            ))}
+            <span className="cl-tabs-gap" aria-hidden="true" />
+            {more.map((i) => (
+                <a key={i.path} href={'#' + i.path} aria-current={route === i.path ? 'page' : undefined} className="cl-tab-more">
                     {i.label}
                 </a>
             ))}
@@ -138,6 +155,10 @@ function Body({ account, onSignOut }: { account: Session | null; onSignOut: () =
     else if (route === '/patients') view = <Patients />;
     else if (route === '/appointments') view = <Appointments />;
     else if (route === '/money') view = <Money />;
+    else if (route === '/inventory') view = <Inventory />;
+    else if (route === '/treasury') view = <Treasury />;
+    else if (route === '/reports') view = <Reports />;
+    else if (route === '/audit') view = <Audit />;
     else if (route === '/settings') view = <Settings account={account} onSignOut={onSignOut} />;
     else view = <Dashboard />;
 
