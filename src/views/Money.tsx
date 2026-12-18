@@ -40,7 +40,7 @@ export function Money() {
                     aria-label="الشهر السابق"
                     onClick={() => setMonth(monthKey(addMonths(month + '-01', -1)))}
                 >
-                    ›
+                    <span dir="ltr">›</span>
                 </button>
                 <div className="cl-datebar-mid">
                     <div className="cl-datebar-date">{arMonth(month + '-01')}</div>
@@ -51,7 +51,7 @@ export function Money() {
                     aria-label="الشهر التالي"
                     onClick={() => setMonth(monthKey(addMonths(month + '-01', 1)))}
                 >
-                    ‹
+                    <span dir="ltr">‹</span>
                 </button>
             </div>
 

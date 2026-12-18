@@ -37,14 +37,14 @@ export function Appointments() {
 
             <div className="cl-datebar">
                 <button type="button" className="cl-navbtn" aria-label="اليوم السابق" onClick={() => setDate(addDays(date, -1))}>
-                    ›
+                    <span dir="ltr">›</span>
                 </button>
                 <div className="cl-datebar-mid">
                     <div className="cl-datebar-day">{arWeekday(date)}</div>
                     <div className="cl-datebar-date">{arDay(date)}</div>
                 </div>
                 <button type="button" className="cl-navbtn" aria-label="اليوم التالي" onClick={() => setDate(addDays(date, 1))}>
-                    ‹
+                    <span dir="ltr">‹</span>
                 </button>
             </div>
             {date !== todayISO() ? (
