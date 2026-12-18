@@ -39,6 +39,8 @@ type StoreValue = Snapshot & {
     saveSettings: (s: ClinicSettings) => void;
     replaceAll: (b: Backup) => void;
     clearAll: () => void;
+    chargesOf: (patientId: string) => number;
+    paidOf: (patientId: string) => number;
     balanceOf: (patientId: string) => number;
     patientById: (id: string) => Patient | undefined;
     // clinical
@@ -163,14 +165,31 @@ export function StoreProvider({
         reload: load,
         dismissSaveError: () => setSaveError(''),
         patientById: (id: string) => data.patients.filter((p) => p.id === id)[0],
+        chargesOf: (patientId: string) => {
+            const visitCharges = data.visits
+                .filter((v) => v.patientId === patientId)
+                .reduce((a, v) => a + (Number(v.charge) || 0), 0);
+            const invoiceTotal = data.invoices
+                .filter((i) => i.patient_id === patientId && i.status !== 'draft')
+                .reduce((a, i) => a + (Number(i.total) || 0), 0);
+            // invoices are the bill when there are any, so a visit charge is not counted twice
+            return Math.round((invoiceTotal > 0 ? invoiceTotal : visitCharges) * 100) / 100;
+        },
+        paidOf: (patientId: string) =>
+            Math.round(
+                data.pays.filter((p) => p.patientId === patientId).reduce((a, p) => a + (Number(p.amount) || 0), 0) * 100
+            ) / 100,
         balanceOf: (patientId: string) => {
             const charges = data.visits
                 .filter((v) => v.patientId === patientId)
                 .reduce((a, v) => a + (Number(v.charge) || 0), 0);
+            const invoiceTotal = data.invoices
+                .filter((i) => i.patient_id === patientId && i.status !== 'draft')
+                .reduce((a, i) => a + (Number(i.total) || 0), 0);
             const paid = data.pays
                 .filter((p) => p.patientId === patientId)
                 .reduce((a, p) => a + (Number(p.amount) || 0), 0);
-            return Math.round((charges - paid) * 100) / 100;
+            return Math.round(((invoiceTotal > 0 ? invoiceTotal : charges) - paid) * 100) / 100;
         },
         planTotals: (patientId: string) => {
             const rows = data.items.filter((i) => i.patient_id === patientId);

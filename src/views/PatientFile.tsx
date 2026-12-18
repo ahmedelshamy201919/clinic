@@ -48,8 +48,8 @@ export function PatientFile({ patient, onBack }: { patient: Patient; onBack: () 
     const files = s.files.filter((f) => f.patient_id === patient.id);
     const recalls = s.recalls.filter((r) => r.patient_id === patient.id);
     const balance = s.balanceOf(patient.id);
-    const totalCharges = visits.reduce((a, v) => a + (Number(v.charge) || 0), 0);
-    const totalPaid = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    const totalCharges = s.chargesOf(patient.id);
+    const totalPaid = s.paidOf(patient.id);
     const reminder = 'أهلاً ' + firstWords(patient.name) + '، معاك ' + s.settings.clinicName + '. لو محتاج تحجز ميعاد كلمنا.';
     const pendingRecall = recalls.filter((r) => r.status === 'pending').sort((a, b) => (a.due_date < b.due_date ? -1 : 1))[0];
 
