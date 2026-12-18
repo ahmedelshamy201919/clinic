@@ -256,6 +256,11 @@ function ProcRow({
                     disabled={disabled}
                     className="cl-price"
                 />
+                {!disabled ? (
+                    <button type="button" className="cl-opt cl-opt-sm cl-opt-x" onClick={() => s.deleteProcedure(id)}>
+                        حذف
+                    </button>
+                ) : null}
             </div>
         </div>
     );

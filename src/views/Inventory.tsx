@@ -76,7 +76,7 @@ export function Inventory() {
 
 function ItemRow({ item }: { item: InvItem }) {
     const s = useStore();
-    const [mode, setMode] = React.useState<'' | 'in' | 'out' | 'history'>('');
+    const [mode, setMode] = React.useState<'' | 'in' | 'out' | 'history' | 'del'>('');
     const [qty, setQty] = React.useState('');
     const [note, setNote] = React.useState('');
     const stock = s.stockOf(item.id);
@@ -129,6 +129,9 @@ function ItemRow({ item }: { item: InvItem }) {
                     <button type="button" className="cl-opt cl-opt-sm" onClick={() => setMode(mode === 'history' ? '' : 'history')}>
                         السجل
                     </button>
+                    <button type="button" className="cl-opt cl-opt-sm cl-opt-x" onClick={() => setMode(mode === 'del' ? '' : 'del')}>
+                        حذف
+                    </button>
                 </div>
             </div>
 
@@ -145,6 +148,27 @@ function ItemRow({ item }: { item: InvItem }) {
                     <div className="cl-form-actions">
                         <Btn tone="primary" small onClick={save}>
                             حفظ الحركة
+                        </Btn>
+                        <Btn tone="plain" small onClick={() => setMode('')}>
+                            إلغاء
+                        </Btn>
+                    </div>
+                </div>
+            ) : null}
+
+            {mode === 'del' ? (
+                <div className="pf-inline-form">
+                    <div>تحذف «{item.name}» وكل حركاته من المخزن؟ الحركة المسجلة عليه هتتمسح معاه.</div>
+                    <div className="cl-form-actions">
+                        <Btn
+                            tone="danger"
+                            small
+                            onClick={() => {
+                                s.deleteInvItem(item.id);
+                                setMode('');
+                            }}
+                        >
+                            احذف الصنف
                         </Btn>
                         <Btn tone="plain" small onClick={() => setMode('')}>
                             إلغاء
