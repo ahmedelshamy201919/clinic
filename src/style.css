@@ -265,7 +265,8 @@ body {
 }
 .cl-gate-foot { font-size: 11.5px; color: var(--ds-ink-3); }
 .cl-gate .cl-btn-primary { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; }
-.cl-gate .cl-input { border-color: var(--ds-hairline); }
+.cl-gate .cl-input { border-color: #d3cbc4; background: #fffdfb; }
+.cl-gate .cl-input:focus { border-color: var(--ds-teal); }
 .cl-gate .cl-err { color: var(--ds-red); }
 
 @media (max-width: 380px) {

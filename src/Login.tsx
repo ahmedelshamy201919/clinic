@@ -51,6 +51,7 @@ export function Login({
                             <TextInput
                                 type="text"
                                 value={email}
+                                placeholder="reception1"
                                 autoComplete="username"
                                 inputMode="email"
                                 dir="ltr"
@@ -61,6 +62,7 @@ export function Login({
                             <TextInput
                                 type="password"
                                 value={password}
+                                placeholder="********"
                                 autoComplete="current-password"
                                 dir="ltr"
                                 onChange={(e) => setPassword(e.target.value)}
